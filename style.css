@@ -1,0 +1,453 @@
+/* =============================================
+   オラカ作成ツール - スタイルシート
+   ============================================= */
+
+/* --- CSS変数（色・影などの定数） --- */
+:root {
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface2: #f9f8f6;
+  --border: #ddd9d0;
+  --border-strong: #b8b0a0;
+  --text: #1a1814;
+  --text-muted: #7a7060;
+  --accent: #3a2e1e;
+  --accent-light: #6b5a3e;
+  --line: #c8bfae;
+  --monster-color: #6b3a1e;
+  --magic-top: #1e3a6b;
+  --magic-bottom: #6b1e3a;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-card: 0 8px 40px rgba(0,0,0,0.18);
+}
+
+/* --- リセット --- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* =============================================
+   ヘッダー
+   ============================================= */
+header {
+  background: var(--accent);
+  padding: 0 40px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+header h1 {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #f0ece3;
+  letter-spacing: 0.15em;
+}
+
+header .header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* PNG出力ボタン */
+.btn-export {
+  background: #f0ece3;
+  border: none;
+  border-radius: 3px;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 7px 18px;
+  transition: background 0.15s;
+}
+.btn-export:hover { background: #fff; }
+
+/* クリアボタン */
+.btn-clear {
+  background: transparent;
+  border: 1px solid rgba(240,236,227,0.3);
+  border-radius: 3px;
+  color: rgba(240,236,227,0.7);
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 12px;
+  padding: 7px 14px;
+  transition: all 0.15s;
+}
+.btn-clear:hover {
+  border-color: rgba(240,236,227,0.7);
+  color: #f0ece3;
+}
+
+/* =============================================
+   全体レイアウト（左右2カラム）
+   ============================================= */
+.app {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  height: calc(100vh - 52px);
+}
+
+/* =============================================
+   左パネル：入力フォーム
+   ============================================= */
+.form-panel {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* スクロールバーを細く */
+.form-panel::-webkit-scrollbar { width: 4px; }
+.form-panel::-webkit-scrollbar-track { background: transparent; }
+.form-panel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
+
+/* --- タブ切り替え（モンスター/魔法） --- */
+.type-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.type-toggle button {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  padding: 16px;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.type-toggle button.active[data-type="monster"] {
+  color: var(--monster-color);
+  border-bottom-color: var(--monster-color);
+  background: #fdf8f5;
+}
+
+.type-toggle button.active[data-type="magic"] {
+  color: var(--magic-top);
+  border-bottom-color: var(--magic-top);
+  background: #f5f8fd;
+}
+
+/* --- フォーム本体 --- */
+.form-body {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* セクション見出し */
+.section-divider {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+/* 個々のフィールド */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.field input,
+.field textarea,
+.field select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 100%;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 0 3px rgba(107,90,62,0.1);
+  background: #fff;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 64px;
+  line-height: 1.65;
+}
+
+/* 2カラム / 3カラム グリッド */
+.field-row   { display: grid; grid-template-columns: 1fr 1fr;     gap: 10px; }
+.field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+/* 魔法カードの効果ラベル（上半分/下半分バッジ） */
+.effect-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.effect-label label { margin: 0; }
+
+.badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 8px;
+  border-radius: 2px;
+}
+
+.badge-top    { background: #dce8f8; color: var(--magic-top); }
+.badge-bottom { background: #f8dce8; color: var(--magic-bottom); }
+
+/* 枚数入力 */
+.copies-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copies-wrap input { width: 64px; text-align: center; }
+.copies-wrap span  { font-size: 12px; color: var(--text-muted); }
+
+/* 数値入力のスピンボタンを非表示 */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+/* --- 追加ボタン --- */
+.form-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+  flex-shrink: 0;
+}
+
+.btn-add {
+  background: var(--accent);
+  border: none;
+  border-radius: 3px;
+  color: #f0ece3;
+  cursor: pointer;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  padding: 12px;
+  width: 100%;
+  transition: background 0.15s;
+}
+.btn-add:hover  { background: var(--accent-light); }
+.btn-add:active { transform: scale(0.99); }
+
+/* =============================================
+   右パネル：プレビュー
+   ============================================= */
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ステータスバー */
+.preview-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.preview-bar .meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.preview-bar .meta strong { color: var(--text); }
+
+/* カードチップ一覧 */
+.card-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.card-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-size: 11px;
+  padding: 3px 10px;
+  color: var(--text);
+}
+
+.card-chip .chip-type {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.card-chip .chip-type.monster { color: var(--monster-color); }
+.card-chip .chip-type.magic   { color: var(--magic-top); }
+
+.card-chip button {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 0 0 2px;
+  transition: color 0.1s;
+}
+.card-chip .btn-edit:hover { color: var(--accent-light); }
+.card-chip .btn-del:hover  { color: #c0392b; }
+
+/* キャンバスエリア */
+.canvas-area {
+  flex: 1;
+  overflow: auto;
+  padding: 32px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: #eae7e0;
+}
+
+/* 空状態メッセージ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+  height: 100%;
+  width: 100%;
+  text-align: center;
+}
+
+.empty-state h3 {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--border-strong);
+}
+
+.empty-state p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* イラスト入力 */
+input[type="file"] {
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 100%;
+}
+
+.image-preview {
+  display: none;
+  width: 100%;
+  max-height: 110px;
+  object-fit: cover;
+  border-radius: 3px;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+}
+
+/* 色スウォッチ */
+.color-swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swatch-item {
+  cursor: pointer;
+}
+
+.swatch-item input[type="checkbox"] {
+  display: none;
+}
+
+.swatch {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--border-strong);
+  transition: border-color 0.15s, transform 0.1s;
+}
+
+.swatch-item input:checked + .swatch {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+  transform: scale(1.15);
+}
+
+/* 印刷プレビュー用キャンバス */
+#print-sheet {
+  display: none;
+  box-shadow: var(--shadow-card);
+}
+
+/* PNG出力用キャンバス（非表示） */
+#render-canvas { display: none; }
