@@ -563,78 +563,79 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.fillRect(0, midY, W, H - midY);
 
   // --- 名前バー（上部オーバーレイ）---
-  const nbH = 30;
+  const nbH = 56;
   ctx.fillStyle = 'rgba(0,0,0,0.58)';
   ctx.fillRect(0, 0, W, nbH);
 
   // コスト（左端ボックス）
-  const costW = 32;
+  const costW = 60;
   ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : '#5a2a0e';
   ctx.fillRect(4, 4, costW, nbH - 8);
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 14px sans-serif`;
+  ctx.font = `bold 26px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
 
   // カード名（コストの右）
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 13px 'Noto Sans JP', sans-serif`;
+  ctx.font = `bold 24px 'Noto Sans JP', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   let nm = card.name;
   while (ctx.measureText(nm).width > W - costW - 18 && nm.length > 1) nm = nm.slice(0, -1);
   if (nm !== card.name) nm += '…';
-  ctx.fillText(nm, costW + 10, nbH / 2);
+  ctx.fillText(nm, costW + 18, nbH / 2);
 
   // 種族（名前バー直下、左揃え）
   if (card.race) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(0, nbH, W, 16);
+    ctx.fillRect(0, nbH, W, 28);
     ctx.fillStyle = '#e8e4d8';
-    ctx.font = `9px 'Noto Sans JP', sans-serif`;
+    ctx.font = `18px 'Noto Sans JP', sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(card.race, 7, nbH + 8);
+    ctx.fillText(card.race, 14, nbH + 14);
   }
 
   // --- 効果テキスト（下半分）---
-  const statH  = 20;
-  const effTop = midY + 8;
-  const effBot = H - statH - 6;
+  const statH  = 36;
+  const effTop = midY + 10;
+  const effBot = H - statH - 8;
+
+  const flvLH  = 17;
+  const flvH   = flvLH * 3;
+  const flvTop = card.flavor ? effBot - flvH - 2 : effBot;
 
   if (card.effect) {
     ctx.fillStyle = '#1a1814';
-    ctx.font = `7px 'Noto Sans JP', sans-serif`;
+    ctx.font = `14px 'Noto Sans JP', sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect, 7, effTop, W - 14, 10, effBot - effTop - 14);
+    wrapText(ctx, card.effect, 7, effTop, W - 14, 18, Math.min(flvTop - effTop - 6, 18 * 10));
   }
 
   if (card.flavor) {
     ctx.fillStyle = '#5a4a2a';
-    ctx.font = `italic 7px sans-serif`;
+    ctx.font = `italic 14px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    let fl = card.flavor;
-    while (ctx.measureText(fl).width > W - 14 && fl.length > 1) fl = fl.slice(0, -1);
-    if (fl !== card.flavor) fl += '…';
-    ctx.fillText(`「${fl}」`, W / 2, effBot);
+    ctx.textBaseline = 'top';
+    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop, W - 14, flvLH, flvH);
   }
 
   // --- ATK / DEF バー（最下部）---
   ctx.fillStyle = cols ? darkenColor(cols[0], 0.48) : 'rgba(30,20,10,0.82)';
   ctx.fillRect(0, H - statH, W, statH);
   ctx.fillStyle = '#f0f0f0';
-  ctx.font = `bold 11px sans-serif`;
+  ctx.font = `bold 20px sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${card.atk}  /  ${card.def}`, 8, H - statH / 2);
+  ctx.fillText(`${card.atk}  /  ${card.def}`, 14, H - statH / 2 - 3);
 
   // --- 外枠 ---
   roundRect(ctx, 2, 2, W - 4, H - 4, 3);
   ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#8a6030';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 10;
   ctx.stroke();
 
   ctx.restore();
@@ -701,71 +702,72 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.beginPath(); ctx.moveTo(0, z2); ctx.lineTo(W, z2); ctx.stroke();
 
   // --- 名前バー（上部オーバーレイ）---
-  const nbH = 30;
+  const nbH = 56;
   ctx.fillStyle = 'rgba(0,0,0,0.58)';
   ctx.fillRect(0, 0, W, nbH);
 
-  const costW = 32;
+  const costW = 60;
   ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : '#1a2a50';
   ctx.fillRect(4, 4, costW, nbH - 8);
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 14px sans-serif`;
+  ctx.font = `bold 26px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 13px 'Noto Sans JP', sans-serif`;
+  ctx.font = `bold 24px 'Noto Sans JP', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   let nm = card.name;
   while (ctx.measureText(nm).width > W - costW - 18 && nm.length > 1) nm = nm.slice(0, -1);
   if (nm !== card.name) nm += '…';
-  ctx.fillText(nm, costW + 10, nbH / 2);
+  ctx.fillText(nm, costW + 18, nbH / 2);
 
   // --- MAGIC ラベル＋効果テキスト ---
   const magicColor = cols ? darkenColor(cols[0], 0.5) : '#1a3060';
   ctx.fillStyle = magicColor;
-  ctx.font = `bold 8px sans-serif`;
+  ctx.font = `bold 16px sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('MAGIC', 7, z1 + 5);
+  ctx.fillText('MAGIC', 7, z1 + 7);
 
   if (card.effect) {
     ctx.fillStyle = '#1a1814';
-    ctx.font = `7px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect, 7, z1 + 17, W - 14, 10, z2 - z1 - 22);
+    ctx.font = `14px 'Noto Sans JP', sans-serif`;
+    wrapText(ctx, card.effect, 7, z1 + 28, W - 14, 18, Math.min(z2 - z1 - 36, 18 * 10));
   }
 
   // --- TRAP ラベル＋効果テキスト ---
   const trapColor = cols ? darkenColor(cols[cols.length - 1], 0.5) : '#7a1a40';
   ctx.fillStyle = trapColor;
-  ctx.font = `bold 8px sans-serif`;
+  ctx.font = `bold 16px sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('TRAP', 7, z2 + 5);
+  ctx.fillText('TRAP', 7, z2 + 7);
+
+  const flvLH2  = 17;
+  const flvH2   = flvLH2 * 3;
+  const flvTop2 = card.flavor ? H - 5 - flvH2 : H - 5;
 
   if (card.effect2) {
     ctx.fillStyle = '#1a1814';
-    ctx.font = `7px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect2, 7, z2 + 17, W - 14, 10, H - z2 - (card.flavor ? 22 : 12));
+    ctx.font = `14px 'Noto Sans JP', sans-serif`;
+    wrapText(ctx, card.effect2, 7, z2 + 28, W - 14, 18, Math.min(flvTop2 - (z2 + 28) - 4, 18 * 10));
   }
 
   if (card.flavor) {
     ctx.fillStyle = '#5a4a2a';
-    ctx.font = `italic 7px sans-serif`;
+    ctx.font = `italic 14px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    let fl = card.flavor;
-    while (ctx.measureText(fl).width > W - 12 && fl.length > 1) fl = fl.slice(0, -1);
-    if (fl !== card.flavor) fl += '…';
-    ctx.fillText(`「${fl}」`, W / 2, H - 3);
+    ctx.textBaseline = 'top';
+    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop2, W - 14, flvLH2, flvH2);
   }
 
   // --- 外枠 ---
   roundRect(ctx, 2, 2, W - 4, H - 4, 3);
   ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#3a1560';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 10;
   ctx.stroke();
 
   ctx.restore();
