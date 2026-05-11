@@ -307,6 +307,7 @@ function addCard() {
     c.colors    = colors;
     c.imageData = currentImageData;
     c._image    = currentImage;
+    c._saved    = false;
     readTypeFields(c);
     editingIndex = -1;
     currentImageData = null;

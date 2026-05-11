@@ -3,6 +3,7 @@
    ============================================= */
 
 const BUCKET = 'card_images';
+const TABLE  = 'r_card';
 
 // 色の hex → ビットマスク値
 const COLOR_BITS = {
@@ -18,6 +19,13 @@ function colorsToInt(colorArray) {
   return (colorArray || []).reduce((bits, hex) => bits | (COLOR_BITS[hex] || 0), 0);
 }
 
+// ビットマスク → hex 配列（panel.js でも使用）
+function intToColorHexes(colorInt) {
+  return Object.entries(COLOR_BITS)
+    .filter(([hex, bit]) => (colorInt || 0) & bit)
+    .map(([hex]) => hex);
+}
+
 function dataURLToBlob(dataURL) {
   const [header, base64] = dataURL.split(',');
   const mime = header.match(/:(.*?);/)[1];
@@ -27,26 +35,21 @@ function dataURLToBlob(dataURL) {
   return new Blob([bytes], { type: mime });
 }
 
-// ─── 1枚のカードを保存 ───────────────────────
-async function saveCardToDB(card) {
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return { error: new Error('ログインが必要です') };
+// ─── 画像アップロード（共通） ─────────────────
+async function uploadImage(userId, imageData) {
+  const blob = dataURLToBlob(imageData);
+  const ext  = blob.type.split('/')[1] || 'png';
+  const path = `${userId}/${Date.now()}.${ext}`;
+  const { error } = await sb.storage
+    .from(BUCKET)
+    .upload(path, blob, { contentType: blob.type, upsert: false });
+  if (error) throw error;
+  return path;
+}
 
-  // 画像を Storage にアップロード
-  let imagePath = card._imagePath || null;
-  if (card.imageData && !card._imagePath) {
-    const blob = dataURLToBlob(card.imageData);
-    const ext  = blob.type.split('/')[1] || 'png';
-    const path = `${user.id}/${Date.now()}.${ext}`;
-    const { error: uploadError } = await sb.storage
-      .from(BUCKET)
-      .upload(path, blob, { contentType: blob.type, upsert: false });
-    if (uploadError) return { error: uploadError };
-    imagePath = path;
-  }
-
-  const row = {
-    user_id:    user.id,
+// ─── DB行オブジェクトを生成（共通） ──────────
+function buildRow(card, imagePath) {
+  return {
     class:      card.type === 'monster' ? 0 : 1,
     name:       card.name    || null,
     cost:       card.cost    ?? null,
@@ -59,8 +62,42 @@ async function saveCardToDB(card) {
     def:        card.type === 'monster' ? (card.def ?? null) : null,
     image_path: imagePath,
   };
+}
 
-  const { data, error } = await sb.from('r_card').insert(row).select('id').single();
+// ─── 1枚のカードを INSERT ────────────────────
+async function saveCardToDB(card) {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return { error: new Error('ログインが必要です') };
+
+  let imagePath = card._imagePath || null;
+  if (card.imageData) {
+    try { imagePath = await uploadImage(user.id, card.imageData); }
+    catch (e) { return { error: e }; }
+  }
+
+  const row = { user_id: user.id, ...buildRow(card, imagePath) };
+  const { data, error } = await sb.from(TABLE).insert(row).select('id').single();
+  return { data, error, imagePath };
+}
+
+// ─── 既存レコードを UPDATE ───────────────────
+async function updateCardInDB(card) {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return { error: new Error('ログインが必要です') };
+
+  let imagePath = card._imagePath || null;
+  if (card.imageData) {
+    try { imagePath = await uploadImage(user.id, card.imageData); }
+    catch (e) { return { error: e }; }
+  }
+
+  const { data, error } = await sb
+    .from(TABLE)
+    .update(buildRow(card, imagePath))
+    .eq('id', card._dbId)
+    .eq('user_id', user.id)
+    .select('id')
+    .single();
   return { data, error, imagePath };
 }
 
@@ -74,18 +111,21 @@ async function saveAllCards() {
   let savedCount = 0;
   let errorCount = 0;
 
-  for (let i = 0; i < cards.length; i++) {
-    const card = cards[i];
-    if (card._saved) continue; // 保存済みはスキップ
+  for (const card of cards) {
+    if (card._saved) continue;
 
-    const { data, error, imagePath } = await saveCardToDB(card);
+    const isUpdate = !!card._dbId;
+    const { data, error, imagePath } = isUpdate
+      ? await updateCardInDB(card)
+      : await saveCardToDB(card);
+
     if (error) {
       console.error(`カード「${card.name}」の保存失敗:`, error.message);
       errorCount++;
     } else {
       card._saved     = true;
       card._dbId      = data.id;
-      card._imagePath = imagePath; // 2回目以降の更新で再アップしない
+      card._imagePath = imagePath ?? card._imagePath;
       savedCount++;
     }
   }

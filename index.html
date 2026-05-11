@@ -70,7 +70,10 @@
         <div class="preview-bar">
           <div class="meta" id="sheet-meta">シートにカードがありません</div>
           <div class="card-chips" id="card-chips"></div>
-          <button class="btn-save-all" id="btn-save-all" onclick="saveAllCards()">DBに保存</button>
+          <div class="preview-btn-group">
+            <button class="btn-save-all"  id="btn-save-all"  onclick="saveAllCards()">DBに保存</button>
+            <button class="btn-db-browse" id="btn-db-browse" onclick="openDBPanel()">DB参照</button>
+          </div>
         </div>
 
         <!-- キャンバスエリア -->
@@ -91,9 +94,26 @@
 
   </div><!-- /#app-root -->
 
+  <!-- DB参照パネル -->
+  <div id="db-panel" class="db-panel-overlay" style="display:none" onclick="handlePanelOverlayClick(event)">
+    <div class="db-panel">
+      <div class="db-panel-header">
+        <span class="db-panel-title">登録済みカード一覧 <span id="db-panel-count" class="db-panel-count"></span></span>
+        <button class="db-panel-close" onclick="closeDBPanel()">✕</button>
+      </div>
+      <div class="db-panel-body">
+        <table class="db-table">
+          <thead id="db-list-head"></thead>
+          <tbody id="db-list-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="auth.js"></script>
   <script src="db.js"></script>
+  <script src="panel.js"></script>
   <script src="main.js"></script>
 
 </body>

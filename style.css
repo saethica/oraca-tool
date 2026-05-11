@@ -554,6 +554,186 @@ input[type="file"] {
   text-align: center;
 }
 
+/* =============================================
+   DB参照パネル
+   ============================================= */
+.db-panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 24, 20, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 8000;
+  backdrop-filter: blur(2px);
+}
+
+.db-panel {
+  background: rgba(255, 253, 249, 0.96);
+  border-radius: 6px;
+  box-shadow: 0 12px 60px rgba(0,0,0,0.28);
+  width: 88vw;
+  max-width: 1100px;
+  height: 82vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.db-panel-header {
+  background: var(--accent);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.db-panel-title {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0ece3;
+  letter-spacing: 0.1em;
+}
+
+.db-panel-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(240,236,227,0.7);
+  margin-left: 8px;
+}
+
+.db-panel-close {
+  background: none;
+  border: none;
+  color: rgba(240,236,227,0.8);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 3px;
+  transition: color 0.1s, background 0.1s;
+}
+.db-panel-close:hover {
+  color: #f0ece3;
+  background: rgba(255,255,255,0.15);
+}
+
+.db-panel-body {
+  flex: 1;
+  overflow: auto;
+}
+
+/* テーブル */
+.db-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.db-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.db-th {
+  background: var(--surface2);
+  border-bottom: 2px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.db-th.sortable {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.db-th.sortable:hover { background: var(--border); }
+
+.sort-icon        { color: var(--border-strong); margin-left: 4px; font-size: 10px; }
+.sort-icon.active { color: var(--accent-light); }
+
+.db-td {
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  padding: 9px 12px;
+  vertical-align: middle;
+}
+.db-td-center { text-align: center; }
+.db-td-name   { max-width: 180px; font-weight: 500; }
+.db-td-op     { white-space: nowrap; }
+
+.db-row:hover td { background: #f9f7f3; }
+
+.db-loading {
+  color: var(--text-muted);
+  padding: 40px !important;
+  text-align: center;
+}
+
+/* 色ドット */
+.color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.2);
+  margin: 0 1px;
+  vertical-align: middle;
+}
+
+/* 操作セル */
+.db-op-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.db-copies-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.db-copies-input {
+  width: 38px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+  padding: 3px 4px;
+  outline: none;
+}
+.db-copies-input:focus { border-color: var(--accent-light); }
+
+.btn-db-copy {
+  background: var(--accent);
+  border: none;
+  border-radius: 3px;
+  color: #f0ece3;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 12px;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.btn-db-copy:hover { background: var(--accent-light); }
+
 /* DB保存ボタン（プレビューバー内） */
 .btn-save-all {
   background: #2e6b3e;
@@ -572,6 +752,30 @@ input[type="file"] {
 }
 .btn-save-all:hover    { background: #3a8a50; }
 .btn-save-all:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-db-browse {
+  background: transparent;
+  border: 1px solid #2e6b3e;
+  border-radius: 3px;
+  color: #2e6b3e;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 5px 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.btn-db-browse:hover { background: #2e6b3e; color: #f0ece3; }
+
+/* DBボタンをまとめるグループ */
+.preview-btn-group {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
 
 /* 保存済みバッジ */
 .chip-saved {
