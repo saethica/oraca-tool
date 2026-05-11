@@ -9,60 +9,89 @@
 </head>
 <body>
 
-  <header>
-    <h1>オラカ作成ツール</h1>
-    <div class="header-right">
-      <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
-      <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
-    </div>
-  </header>
-
-  <div class="app">
-
-    <!-- 左パネル：入力フォーム -->
-    <div class="form-panel">
-
-      <!-- モンスター / 魔法 タブ切り替え -->
-      <div class="type-toggle">
-        <button class="active" data-type="monster" onclick="switchType('monster', this)">モンスター</button>
-        <button data-type="magic" onclick="switchType('magic', this)">魔法</button>
+  <!-- 認証オーバーレイ（未ログイン時に全面表示） -->
+  <div id="auth-overlay" class="auth-overlay">
+    <div class="auth-card">
+      <div class="auth-logo">オラカ作成ツール</div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login"  onclick="setAuthMode('login')">ログイン</button>
+        <button class="auth-tab"        data-tab="signup" onclick="setAuthMode('signup')">新規登録</button>
       </div>
-
-      <!-- フォーム本体（JS で動的に生成） -->
-      <div class="form-body" id="form-body"></div>
-
-      <!-- 追加ボタン -->
-      <div class="form-footer">
-        <button class="btn-add" onclick="addCard()">シートに追加</button>
-      </div>
-
-    </div>
-
-    <!-- 右パネル：プレビュー -->
-    <div class="preview-panel">
-
-      <!-- 上部ステータスバー -->
-      <div class="preview-bar">
-        <div class="meta" id="sheet-meta">シートにカードがありません</div>
-        <div class="card-chips" id="card-chips"></div>
-      </div>
-
-      <!-- キャンバスエリア -->
-      <div class="canvas-area" id="canvas-area">
-        <div class="empty-state" id="empty-state">
-          <h3>シートが空です</h3>
-          <p>左のフォームでカードを作成し、<br>「シートに追加」を押してください。</p>
+      <div class="auth-form">
+        <input type="email"    id="auth-email"    placeholder="メールアドレス" autocomplete="email">
+        <input type="password" id="auth-password" placeholder="パスワード"     autocomplete="current-password">
+        <div id="auth-confirm-wrap" style="display:none">
+          <input type="password" id="auth-confirm" placeholder="パスワード（確認）" autocomplete="new-password">
         </div>
-        <canvas id="print-sheet"></canvas>
+        <button id="auth-submit" class="auth-submit-btn" onclick="submitAuth()">ログイン</button>
+        <p class="auth-error" id="auth-error"></p>
       </div>
-
     </div>
-
   </div>
 
-  <!-- PNG出力用の非表示キャンバス -->
-  <canvas id="render-canvas"></canvas>
+  <!-- ログイン後に表示するアプリ本体（display:contents で透過ラッパー） -->
+  <div id="app-root" style="display:none">
 
+    <header>
+      <h1>オラカ作成ツール</h1>
+      <div class="header-right">
+        <span id="user-email-display" class="user-email-display"></span>
+        <button class="btn-logout" id="btn-logout" style="display:none" onclick="signOut()">ログアウト</button>
+        <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
+        <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
+      </div>
+    </header>
+
+    <div class="app">
+
+      <!-- 左パネル：入力フォーム -->
+      <div class="form-panel">
+
+        <!-- モンスター / 魔法 タブ切り替え -->
+        <div class="type-toggle">
+          <button class="active" data-type="monster" onclick="switchType('monster', this)">モンスター</button>
+          <button data-type="magic" onclick="switchType('magic', this)">魔法</button>
+        </div>
+
+        <!-- フォーム本体（JS で動的に生成） -->
+        <div class="form-body" id="form-body"></div>
+
+        <!-- 追加ボタン -->
+        <div class="form-footer">
+          <button class="btn-add" onclick="addCard()">シートに追加</button>
+        </div>
+
+      </div>
+
+      <!-- 右パネル：プレビュー -->
+      <div class="preview-panel">
+
+        <!-- 上部ステータスバー -->
+        <div class="preview-bar">
+          <div class="meta" id="sheet-meta">シートにカードがありません</div>
+          <div class="card-chips" id="card-chips"></div>
+        </div>
+
+        <!-- キャンバスエリア -->
+        <div class="canvas-area" id="canvas-area">
+          <div class="empty-state" id="empty-state">
+            <h3>シートが空です</h3>
+            <p>左のフォームでカードを作成し、<br>「シートに追加」を押してください。</p>
+          </div>
+          <canvas id="print-sheet"></canvas>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- PNG出力用の非表示キャンバス -->
+    <canvas id="render-canvas"></canvas>
+
+  </div><!-- /#app-root -->
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="auth.js"></script>
   <script src="main.js"></script>
 
 </body>

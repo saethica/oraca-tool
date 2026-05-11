@@ -443,6 +443,146 @@ input[type="file"] {
   transform: scale(1.15);
 }
 
+/* =============================================
+   認証オーバーレイ
+   ============================================= */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 24, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(3px);
+}
+
+.auth-card {
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  width: 360px;
+  overflow: hidden;
+}
+
+.auth-logo {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #f0ece3;
+  letter-spacing: 0.15em;
+  background: var(--accent);
+  padding: 20px 24px;
+  text-align: center;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+.auth-tab {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 14px;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.auth-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: var(--surface2);
+}
+
+.auth-form {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form input[type="email"],
+.auth-form input[type="password"] {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 100%;
+}
+
+.auth-form input:focus {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 0 3px rgba(107,90,62,0.1);
+  background: #fff;
+}
+
+.auth-submit-btn {
+  background: var(--accent);
+  border: none;
+  border-radius: 3px;
+  color: #f0ece3;
+  cursor: pointer;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  padding: 12px;
+  width: 100%;
+  margin-top: 4px;
+  transition: background 0.15s;
+}
+.auth-submit-btn:hover    { background: var(--accent-light); }
+.auth-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.auth-error {
+  font-size: 12px;
+  min-height: 16px;
+  color: #c0392b;
+  text-align: center;
+}
+
+/* ヘッダーのユーザー情報・ログアウトボタン */
+.user-email-display {
+  font-size: 11px;
+  color: rgba(240,236,227,0.7);
+  letter-spacing: 0.05em;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-logout {
+  background: transparent;
+  border: 1px solid rgba(240,236,227,0.3);
+  border-radius: 3px;
+  color: rgba(240,236,227,0.7);
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  padding: 5px 12px;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+}
+.btn-logout:hover {
+  border-color: rgba(240,236,227,0.7);
+  color: #f0ece3;
+}
+
 /* 印刷プレビュー用キャンバス */
 #print-sheet {
   display: none;
