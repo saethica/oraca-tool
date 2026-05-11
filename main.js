@@ -412,6 +412,7 @@ function updateChips() {
       <span class="chip-type ${card.type}">${card.type === 'monster' ? 'M' : 'S'}</span>
       <span>${card.name}</span>
       <span style="color:var(--text-muted)">x${card.copies}</span>
+      ${card._saved ? '<span class="chip-saved" title="DB保存済み">✓</span>' : ''}
       <button class="btn-edit" onclick="editCard(${i})"   title="編集">✏</button>
       <button class="btn-del"  onclick="removeCard(${i})" title="削除">✕</button>
     </div>

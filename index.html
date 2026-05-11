@@ -70,6 +70,7 @@
         <div class="preview-bar">
           <div class="meta" id="sheet-meta">シートにカードがありません</div>
           <div class="card-chips" id="card-chips"></div>
+          <button class="btn-save-all" id="btn-save-all" onclick="saveAllCards()">DBに保存</button>
         </div>
 
         <!-- キャンバスエリア -->
@@ -92,6 +93,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="auth.js"></script>
+  <script src="db.js"></script>
   <script src="main.js"></script>
 
 </body>
