@@ -5,44 +5,62 @@
 const BUCKET = 'card_images';
 const TABLE  = 'r_card';
 
-// 色の hex → ビットマスク値
-const COLOR_BITS = {
-  '#aa4f37': 1,   // 赤
-  '#5a79ba': 2,   // 青
-  '#839b5c': 4,   // 緑
-  '#ebd842': 8,   // 黄
-  '#e9e4d4': 16,  // 白
-  '#5a5359': 32,  // 黒
-};
-
+// hex[] → ビットマスク整数
 function colorsToInt(colorArray) {
-  return (colorArray || []).reduce((bits, hex) => bits | (COLOR_BITS[hex] || 0), 0);
+  return (colorArray || []).reduce((bits, hex) => {
+    const idx = CARD_COLORS.findIndex(c => c.hex === hex);
+    return idx >= 0 ? bits | (1 << idx) : bits;
+  }, 0);
 }
 
-// ビットマスク → hex 配列（panel.js でも使用）
+// ビットマスク整数 → hex[]（panel.js でも使用）
 function intToColorHexes(colorInt) {
-  return Object.entries(COLOR_BITS)
-    .filter(([hex, bit]) => (colorInt || 0) & bit)
-    .map(([hex]) => hex);
+  return CARD_COLORS
+    .filter((_, i) => (colorInt || 0) & (1 << i))
+    .map(c => c.hex);
 }
 
-function dataURLToBlob(dataURL) {
-  const [header, base64] = dataURL.split(',');
-  const mime = header.match(/:(.*?);/)[1];
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
+// ─── カードサイズにリサイズして JPEG 変換 ────
+function compressToJpeg(dataURL) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width  = CW;
+      canvas.height = CH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, CW, CH);
+
+      // object-fit:cover 相当（中央クロップ）
+      const ir = img.width / img.height;
+      const cr = CW / CH;
+      let sx, sy, sw, sh;
+      if (ir > cr) {
+        sh = img.height; sw = sh * cr;
+        sy = 0;          sx = (img.width - sw) / 2;
+      } else {
+        sw = img.width;  sh = sw / cr;
+        sx = 0;          sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CW, CH);
+      canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error('変換失敗')),
+        'image/jpeg', 0.85
+      );
+    };
+    img.onerror = () => reject(new Error('画像読み込み失敗'));
+    img.src = dataURL;
+  });
 }
 
 // ─── 画像アップロード（共通） ─────────────────
 async function uploadImage(userId, imageData) {
-  const blob = dataURLToBlob(imageData);
-  const ext  = blob.type.split('/')[1] || 'png';
-  const path = `${userId}/${Date.now()}.${ext}`;
+  const blob = await compressToJpeg(imageData);
+  const path = `${userId}/${Date.now()}.jpg`;
   const { error } = await sb.storage
     .from(BUCKET)
-    .upload(path, blob, { contentType: blob.type, upsert: false });
+    .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return path;
 }
@@ -61,6 +79,7 @@ function buildRow(card, imagePath) {
     atk:        card.type === 'monster' ? (card.atk ?? null) : null,
     def:        card.type === 'monster' ? (card.def ?? null) : null,
     image_path: imagePath,
+    anima_flg:  card.animaFlg ?? false,
   };
 }
 
@@ -87,6 +106,9 @@ async function updateCardInDB(card) {
 
   let imagePath = card._imagePath || null;
   if (card.imageData) {
+    if (card._imagePath) {
+      await sb.storage.from(BUCKET).remove([card._imagePath]);
+    }
     try { imagePath = await uploadImage(user.id, card.imageData); }
     catch (e) { return { error: e }; }
   }

@@ -58,6 +58,13 @@
 
         <!-- 追加ボタン -->
         <div class="form-footer">
+          <div class="footer-copies">
+            <select id="f-copies">
+              <option value="1">1枚</option>
+              <option value="2">2枚</option>
+              <option value="3">3枚</option>
+            </select>
+          </div>
           <button class="btn-add" onclick="addCard()">シートに追加</button>
         </div>
 
@@ -101,15 +108,22 @@
         <span class="db-panel-title">登録済みカード一覧 <span id="db-panel-count" class="db-panel-count"></span></span>
         <button class="db-panel-close" onclick="closeDBPanel()">✕</button>
       </div>
-      <div class="db-panel-body">
-        <table class="db-table">
-          <thead id="db-list-head"></thead>
-          <tbody id="db-list-body"></tbody>
-        </table>
+      <div class="db-panel-content">
+        <div class="db-panel-body">
+          <table class="db-table">
+            <thead id="db-list-head"></thead>
+            <tbody id="db-list-body"></tbody>
+          </table>
+        </div>
+        <div class="db-panel-preview">
+          <canvas id="db-preview-canvas"></canvas>
+          <p class="db-preview-hint" id="db-preview-hint">カードにカーソルを合わせるとプレビューが表示されます</p>
+        </div>
       </div>
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="auth.js"></script>
   <script src="db.js"></script>

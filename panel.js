@@ -2,20 +2,27 @@
    DB参照パネル
    ============================================= */
 
-let dbCards    = [];
-let panelSort  = { col: 'created_at', dir: 'desc' };
+let dbCards          = [];
+let panelSort        = { col: 'created_at', dir: 'desc' };
+let hoveredDbCardId  = null;
+const previewImgCache = {};
 
 // ─── パネルを開く ─────────────────────────────
 async function openDBPanel() {
   const panel = document.getElementById('db-panel');
   panel.style.display = 'flex';
+  hoveredDbCardId = null;
+  const canvas = document.getElementById('db-preview-canvas');
+  if (canvas) canvas.style.display = 'none';
+  const hint = document.getElementById('db-preview-hint');
+  if (hint) hint.style.display = 'block';
   document.getElementById('db-list-body').innerHTML =
-    '<tr><td colspan="10" class="db-loading">読み込み中...</td></tr>';
+    '<tr><td colspan="11" class="db-loading">読み込み中...</td></tr>';
 
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
-      `<tr><td colspan="9" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
+      `<tr><td colspan="11" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
     return;
   }
   dbCards = data || [];
@@ -57,14 +64,15 @@ function renderDBPanel() {
   document.getElementById('db-panel-count').textContent = `${sorted.length}枚`;
 
   const colDefs = [
-    { key: 'class',      label: '種別' },
-    { key: 'name',       label: 'カード名' },
-    { key: 'cost',       label: 'コスト' },
-    { key: 'color',      label: '色' },
-    { key: 'race',       label: '種族' },
-    { key: 'atk',        label: 'ATK' },
-    { key: 'def',        label: 'DEF' },
-    { key: 'created_at', label: '登録日' },
+    { key: 'class',      label: '種別',   width: '44px'  },
+    { key: 'name',       label: 'カード名'               },
+    { key: 'cost',       label: 'コスト', width: '52px'  },
+    { key: 'color',      label: '色',     width: '76px'  },
+    { key: 'race',       label: '種族',   width: '100px' },
+    { key: 'atk',        label: 'ATK',    width: '52px'  },
+    { key: 'def',        label: 'DEF',    width: '52px'  },
+    { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
+    { key: 'created_at', label: '登録日', width: '68px'  },
   ];
 
   // ヘッダー
@@ -72,6 +80,7 @@ function renderDBPanel() {
     <tr>
       ${colDefs.map(c => `
         <th class="db-th${c.noSort ? '' : ' sortable'}"
+            ${c.width ? `style="width:${c.width}"` : ''}
             ${c.noSort ? '' : `onclick="sortDBBy('${c.key}')"`}>
           ${c.label}${sortIndicator(c.key)}
         </th>`).join('')}
@@ -81,7 +90,7 @@ function renderDBPanel() {
   // ボディ
   if (sorted.length === 0) {
     document.getElementById('db-list-body').innerHTML =
-      '<tr><td colspan="10" class="db-loading">登録済みカードがありません</td></tr>';
+      '<tr><td colspan="11" class="db-loading">登録済みカードがありません</td></tr>';
     return;
   }
 
@@ -98,7 +107,7 @@ function renderDBPanel() {
       : '—';
 
     return `
-      <tr class="db-row">
+      <tr class="db-row" onmouseenter="onRowHover('${card.id}')">
         <td class="db-td db-td-center">
           <span class="chip-type ${typeClass}">${typeLabel}</span>
         </td>
@@ -108,14 +117,19 @@ function renderDBPanel() {
         <td class="db-td">${escapeHtml(card.race || '—')}</td>
         <td class="db-td db-td-center">${atkCell}</td>
         <td class="db-td db-td-center">${defCell}</td>
+        <td class="db-td db-td-center">
+          <input type="checkbox" class="anima-checkbox-panel" ${card.anima_flg ? 'checked' : ''} disabled>
+        </td>
         <td class="db-td db-td-center">${dateStr}</td>
         <td class="db-td db-td-op">
           <div class="db-op-wrap">
-            <label class="db-copies-label">
-              <input type="number" id="copies-${card.id}" value="1" min="1" max="3"
-                class="db-copies-input">枚
-            </label>
-            <button class="btn-db-copy" onclick="copyCardToSheet('${card.id}')">追加</button>
+            <select id="copies-${card.id}" class="db-copies-select">
+              <option value="1">1枚</option>
+              <option value="2">2枚</option>
+              <option value="3">3枚</option>
+            </select>
+            <button class="btn-db-copy"   onclick="copyCardToSheet('${card.id}')">追加</button>
+            <button class="btn-db-delete" onclick="deleteCardFromDB('${card.id}')">削除</button>
           </div>
         </td>
       </tr>`;
@@ -132,10 +146,9 @@ function sortIndicator(col) {
 
 // ─── 色ドット HTML ────────────────────────────
 function renderColorDots(colorInt) {
-  return Object.entries(COLOR_BITS)
-    .filter(([, bit]) => (colorInt & bit))
-    .map(([hex]) =>
-      `<span class="color-dot" style="background:${hex}" title="${hex}"></span>`)
+  return CARD_COLORS
+    .filter((_, i) => (colorInt || 0) & (1 << i))
+    .map(c => `<span class="color-dot" style="background:${c.hex}" title="${c.name}"></span>`)
     .join('');
 }
 
@@ -143,6 +156,77 @@ function escapeHtml(str) {
   return String(str)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── ホバー時のプレビュー描画 ─────────────────
+function onRowHover(dbCardId) {
+  if (hoveredDbCardId === dbCardId) return;
+  hoveredDbCardId = dbCardId;
+  renderPreview(dbCardId);
+}
+
+function dbCardToLocal(dbCard) {
+  return {
+    type:    dbCard.class === 0 ? 'monster' : 'magic',
+    name:    dbCard.name   || '名称未設定',
+    cost:    dbCard.cost   ?? 0,
+    effect:  dbCard.skill1 || '',
+    effect2: dbCard.skill2 || '',
+    flavor:  dbCard.flavor || '',
+    race:    dbCard.race   || '',
+    atk:     dbCard.atk    ?? 0,
+    def:     dbCard.def    ?? 0,
+    colors:  intToColorHexes(dbCard.color || 0),
+    _image:  null,
+  };
+}
+
+async function renderPreview(dbCardId) {
+  const canvas = document.getElementById('db-preview-canvas');
+  if (!canvas) return;
+
+  const dbCard = dbCards.find(c => c.id === dbCardId);
+  if (!dbCard) return;
+
+  const PREV_W = 280;
+  const PREV_H = Math.round(PREV_W * CH / CW);
+  canvas.width  = PREV_W;
+  canvas.height = PREV_H;
+  canvas.style.display = 'block';
+  document.getElementById('db-preview-hint').style.display = 'none';
+
+  const card  = dbCardToLocal(dbCard);
+  const scale = PREV_W / CW;
+
+  // キャッシュ済み画像があればすぐ描画
+  if (dbCard.image_path && previewImgCache[dbCard.image_path]) {
+    card._image = previewImgCache[dbCard.image_path];
+  }
+  drawPreviewCard(canvas, card, scale);
+
+  // 画像未キャッシュなら非同期で読み込んで再描画
+  if (dbCard.image_path && !previewImgCache[dbCard.image_path]) {
+    const img = await loadCardImageFromStorage(dbCard.image_path);
+    if (img) {
+      previewImgCache[dbCard.image_path] = img;
+      if (hoveredDbCardId === dbCardId) {
+        card._image = img;
+        drawPreviewCard(canvas, card, scale);
+      }
+    }
+  }
+}
+
+function drawPreviewCard(canvas, card, scale) {
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(scale, scale);
+  if (card.type === 'monster') {
+    drawMonsterCard(ctx, card, 0, 0);
+  } else {
+    drawMagicCard(ctx, card, 0, 0);
+  }
+  ctx.restore();
 }
 
 // ─── DBカードをシートにコピー ─────────────────
@@ -167,9 +251,10 @@ async function copyCardToSheet(dbCardId) {
     effect:     dbCard.skill1 || '',
     effect2:    dbCard.skill2 || '',
     flavor:     dbCard.flavor || '',
-    race:       dbCard.race   || '',
-    atk:        dbCard.atk    ?? 0,
-    def:        dbCard.def    ?? 0,
+    race:       dbCard.race      || '',
+    atk:        dbCard.atk       ?? 0,
+    def:        dbCard.def       ?? 0,
+    animaFlg:   dbCard.anima_flg ?? false,
     copies:     allowed,
     colors:     intToColorHexes(dbCard.color || 0),
     imageData:  null,
@@ -212,6 +297,29 @@ async function loadCardImageFromStorage(imagePath) {
   } catch {
     return null;
   }
+}
+
+// ─── DBレコードを削除（画像も含む） ──────────
+async function deleteCardFromDB(dbCardId) {
+  const dbCard = dbCards.find(c => c.id === dbCardId);
+  if (!dbCard) return;
+
+  if (!confirm(`「${dbCard.name || '名称未設定'}」を削除しますか？\nこの操作は取り消せません。`)) return;
+
+  if (dbCard.image_path) {
+    await sb.storage.from(BUCKET).remove([dbCard.image_path]);
+  }
+
+  const { error } = await sb.from(TABLE).delete().eq('id', dbCardId);
+  if (error) {
+    alert(`削除失敗: ${error.message}`);
+    return;
+  }
+
+  dbCards = dbCards.filter(c => c.id !== dbCardId);
+  delete previewImgCache[dbCard.image_path];
+  renderDBPanel();
+  showSaveToast(`「${dbCard.name || '名称未設定'}」を削除しました`);
 }
 
 // ─── オーバーレイ背景クリックで閉じる ────────

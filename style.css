@@ -109,15 +109,15 @@ header .header-right {
 .form-panel {
   background: var(--surface);
   border-right: 1px solid var(--border);
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 /* スクロールバーを細く */
-.form-panel::-webkit-scrollbar { width: 4px; }
-.form-panel::-webkit-scrollbar-track { background: transparent; }
-.form-panel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
+.form-body::-webkit-scrollbar { width: 4px; }
+.form-body::-webkit-scrollbar-track { background: transparent; }
+.form-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
 
 /* --- タブ切り替え（モンスター/魔法） --- */
 .type-toggle {
@@ -156,6 +156,7 @@ header .header-right {
 /* --- フォーム本体 --- */
 .form-body {
   flex: 1;
+  overflow-y: auto;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -198,7 +199,8 @@ header .header-right {
 
 .field input,
 .field textarea,
-.field select {
+.field select,
+.footer-copies select {
   background: var(--surface2);
   border: 1px solid var(--border);
   border-radius: 3px;
@@ -213,7 +215,8 @@ header .header-right {
 
 .field input:focus,
 .field textarea:focus,
-.field select:focus {
+.field select:focus,
+.footer-copies select:focus {
   border-color: var(--accent-light);
   box-shadow: 0 0 0 3px rgba(107,90,62,0.1);
   background: #fff;
@@ -250,25 +253,32 @@ header .header-right {
 .badge-top    { background: #dce8f8; color: var(--magic-top); }
 .badge-bottom { background: #f8dce8; color: var(--magic-bottom); }
 
-/* 枚数入力 */
-.copies-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.copies-wrap input { width: 64px; text-align: center; }
-.copies-wrap span  { font-size: 12px; color: var(--text-muted); }
-
 /* 数値入力のスピンボタンを非表示 */
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
 
-/* --- 追加ボタン --- */
+/* --- フッター（枚数 + 追加ボタン） --- */
 .form-footer {
   padding: 16px 20px;
   border-top: 1px solid var(--border);
   background: var(--surface2);
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-copies {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.footer-copies select {
+  padding: 7px 8px;
+  width: auto;
+  cursor: pointer;
 }
 
 .btn-add {
@@ -437,6 +447,31 @@ input[type="file"] {
   transition: border-color 0.15s, transform 0.1s;
 }
 
+.color-anima-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.anima-field {
+  flex-shrink: 0;
+}
+
+.anima-checkbox-panel {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: default;
+}
+
+.anima-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--accent);
+  margin-top: 2px;
+}
+
 .swatch-item input:checked + .swatch {
   border-color: var(--text);
   box-shadow: 0 0 0 1px var(--text);
@@ -574,10 +609,17 @@ input[type="file"] {
   box-shadow: 0 12px 60px rgba(0,0,0,0.28);
   width: 88vw;
   max-width: 1100px;
-  height: 82vh;
+  height: 84vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.db-panel-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .db-panel-header {
@@ -622,14 +664,45 @@ input[type="file"] {
 
 .db-panel-body {
   flex: 1;
+  min-width: 0;
   overflow: auto;
+}
+
+.db-panel-preview {
+  width: 320px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: #e8e4dc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+#db-preview-canvas {
+  display: none;
+  border-radius: 4px;
+  box-shadow: 0 6px 28px rgba(0,0,0,0.25);
+  max-width: 100%;
+  height: auto;
+}
+
+.db-preview-hint {
+  font-size: 11px;
+  color: var(--border-strong);
+  text-align: center;
+  line-height: 1.7;
 }
 
 /* テーブル */
 .db-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 12px;
+  table-layout: auto;
 }
 
 .db-table thead {
@@ -697,26 +770,18 @@ input[type="file"] {
   gap: 6px;
 }
 
-.db-copies-label {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.db-copies-input {
-  width: 38px;
-  text-align: center;
+.db-copies-select {
   border: 1px solid var(--border);
   border-radius: 3px;
   background: #fff;
   color: var(--text);
-  font-size: 12px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
   padding: 3px 4px;
   outline: none;
+  cursor: pointer;
 }
-.db-copies-input:focus { border-color: var(--accent-light); }
+.db-copies-select:focus { border-color: var(--accent-light); }
 
 .btn-db-copy {
   background: var(--accent);
@@ -733,6 +798,22 @@ input[type="file"] {
   white-space: nowrap;
 }
 .btn-db-copy:hover { background: var(--accent-light); }
+
+.btn-db-delete {
+  background: transparent;
+  border: 1px solid #c0392b;
+  border-radius: 3px;
+  color: #c0392b;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn-db-delete:hover { background: #c0392b; color: #fff; }
 
 /* DB保存ボタン（プレビューバー内） */
 .btn-save-all {

@@ -112,23 +112,22 @@ function renderForm() {
           <input type="text" id="f-race" placeholder="例: ドラゴン族">
         </div>
 
-        <div class="field-row">
+        <div class="field-row" style="grid-template-columns:64px 1fr;align-items:start">
           <div class="field">
             <label>コスト</label>
             <input type="number" id="f-cost" value="3" min="0" max="99">
           </div>
-          <div class="field"></div>
-        </div>
-
-        <div class="field">
-          <label>色</label>
-          <div class="color-swatches">
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#aa4f37"><span class="swatch" style="background:#aa4f37" title="赤"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#5a79ba"><span class="swatch" style="background:#5a79ba" title="青"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#839b5c"><span class="swatch" style="background:#839b5c" title="緑"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#ebd842"><span class="swatch" style="background:#ebd842" title="黄"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#e9e4d4"><span class="swatch" style="background:#e9e4d4" title="白"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#5a5359"><span class="swatch" style="background:#5a5359" title="黒"></span></label>
+          <div class="color-anima-wrap">
+            <div class="field">
+              <label>色</label>
+              <div class="color-swatches">
+                ${CARD_COLORS.map(c => `<label class="swatch-item"><input type="checkbox" name="f-color" value="${c.hex}"><span class="swatch" style="background:${c.hex}" title="${c.name}"></span></label>`).join('')}
+              </div>
+            </div>
+            <div class="field anima-field">
+              <label for="f-anima">神獣</label>
+              <input type="checkbox" id="f-anima" class="anima-checkbox">
+            </div>
           </div>
         </div>
       </div>
@@ -162,16 +161,6 @@ function renderForm() {
         </div>
       </div>
 
-      <div class="field-group">
-        <div class="section-divider">印刷</div>
-        <div class="field">
-          <label>枚数</label>
-          <div class="copies-wrap">
-            <input type="number" id="f-copies" value="1" min="1" max="20">
-            <span>枚</span>
-          </div>
-        </div>
-      </div>
     `;
 
   } else {
@@ -193,23 +182,16 @@ function renderForm() {
           <img id="f-image-preview" class="image-preview">
         </div>
 
-        <div class="field-row">
+        <div class="field-row" style="grid-template-columns:64px 1fr;align-items:start">
           <div class="field">
             <label>コスト</label>
             <input type="number" id="f-cost" value="2" min="0" max="99">
           </div>
-          <div class="field"><!-- 右側は空き --></div>
-        </div>
-
-        <div class="field">
-          <label>色</label>
-          <div class="color-swatches">
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#aa4f37"><span class="swatch" style="background:#aa4f37" title="赤"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#5a79ba"><span class="swatch" style="background:#5a79ba" title="青"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#839b5c"><span class="swatch" style="background:#839b5c" title="緑"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#ebd842"><span class="swatch" style="background:#ebd842" title="黄"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#e9e4d4"><span class="swatch" style="background:#e9e4d4" title="白"></span></label>
-            <label class="swatch-item"><input type="checkbox" name="f-color" value="#5a5359"><span class="swatch" style="background:#5a5359" title="黒"></span></label>
+          <div class="field">
+            <label>色</label>
+            <div class="color-swatches">
+              ${CARD_COLORS.map(c => `<label class="swatch-item"><input type="checkbox" name="f-color" value="${c.hex}"><span class="swatch" style="background:${c.hex}" title="${c.name}"></span></label>`).join('')}
+            </div>
           </div>
         </div>
       </div>
@@ -239,16 +221,6 @@ function renderForm() {
         </div>
       </div>
 
-      <div class="field-group">
-        <div class="section-divider">印刷</div>
-        <div class="field">
-          <label>枚数</label>
-          <div class="copies-wrap">
-            <input type="number" id="f-copies" value="1" min="1" max="20">
-            <span>枚</span>
-          </div>
-        </div>
-      </div>
     `;
   }
 }
@@ -284,13 +256,15 @@ function addCard() {
   const effect = document.getElementById('f-effect')?.value.trim()  || '';
   const flavor = document.getElementById('f-flavor')?.value.trim()  || '';
   const copies = Math.max(1, parseInt(document.getElementById('f-copies')?.value) || 1);
-  const colors = [...document.querySelectorAll('input[name="f-color"]:checked')].map(el => el.value);
+  const colors    = [...document.querySelectorAll('input[name="f-color"]:checked')].map(el => el.value);
+  const animaFlg  = document.getElementById('f-anima')?.checked ?? false;
 
   const readTypeFields = card => {
     if (card.type === 'monster') {
-      card.race = document.getElementById('f-race')?.value.trim() || '';
-      card.atk  = parseInt(document.getElementById('f-atk')?.value)  || 0;
-      card.def  = parseInt(document.getElementById('f-def')?.value)   || 0;
+      card.race     = document.getElementById('f-race')?.value.trim() || '';
+      card.atk      = parseInt(document.getElementById('f-atk')?.value)  || 0;
+      card.def      = parseInt(document.getElementById('f-def')?.value)   || 0;
+      card.animaFlg = animaFlg;
     } else {
       card.effect2 = document.getElementById('f-effect2')?.value.trim() || '';
     }
@@ -315,6 +289,7 @@ function addCard() {
     document.querySelector('.btn-add').textContent = 'シートに追加';
     updateChips();
     renderSheet();
+    renderForm();
     return;
   }
 
@@ -325,8 +300,11 @@ function addCard() {
   const card = { type: cardType, name, cost, effect, flavor, copies: allowed, colors, imageData: currentImageData, _image: currentImage };
   readTypeFields(card);
   cards.push(card);
+  currentImageData = null;
+  currentImage     = null;
   updateChips();
   renderSheet();
+  renderForm();
 }
 
 /**
@@ -360,9 +338,10 @@ function editCard(index) {
   document.getElementById('f-copies').value  = card.copies  || 1;
 
   if (card.type === 'monster') {
-    document.getElementById('f-race').value = card.race || '';
-    document.getElementById('f-atk').value  = card.atk  ?? 0;
-    document.getElementById('f-def').value  = card.def  ?? 0;
+    document.getElementById('f-race').value    = card.race     || '';
+    document.getElementById('f-atk').value     = card.atk      ?? 0;
+    document.getElementById('f-def').value     = card.def      ?? 0;
+    document.getElementById('f-anima').checked = card.animaFlg ?? false;
   } else {
     document.getElementById('f-effect2').value = card.effect2 || '';
   }
@@ -440,35 +419,21 @@ function updateChips() {
 function wrapText(ctx, text, x, y, maxW, lineH, maxH) {
   if (!text) return;
 
-  const chars = text.split(''); // 1文字ずつ分割
-  let line = '';   // 現在行の文字列
-  let ly   = y;    // 現在行のY座標
+  let line = '';
+  let ly   = y;
 
-  for (let i = 0; i < chars.length; i++) {
-    const testLine = line + chars[i];
-
-    // 改行文字 or 幅オーバーで改行処理
-    if (chars[i] === '\n' || ctx.measureText(testLine).width > maxW) {
-
-      // 高さオーバーなら「…」で終端して中断
-      if (ly + lineH > y + maxH) {
-        ctx.fillText(line + '…', x, ly);
-        return;
-      }
-
+  for (const ch of text) {
+    if (ch === '\n' || ctx.measureText(line + ch).width > maxW) {
+      if (ly + lineH > y + maxH) { ctx.fillText(line + '…', x, ly); return; }
       ctx.fillText(line, x, ly);
-      line = chars[i] === '\n' ? '' : chars[i]; // 改行文字自体は捨てる
+      line = ch === '\n' ? '' : ch;
       ly  += lineH;
-
     } else {
-      line = testLine;
+      line += ch;
     }
   }
 
-  // 最後の行を描画（高さ内に収まる場合のみ）
-  if (line && ly <= y + maxH) {
-    ctx.fillText(line, x, ly);
-  }
+  if (line && ly <= y + maxH) ctx.fillText(line, x, ly);
 }
 
 /**
@@ -493,18 +458,13 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function darkenColor(hex, t) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.round(r * t)},${Math.round(g * t)},${Math.round(b * t)})`;
+function hexToRgb(hex) {
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
 }
 
-function lightenColor(hex, t) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.round(r + (255 - r) * t)},${Math.round(g + (255 - g) * t)},${Math.round(b + (255 - b) * t)})`;
+function darkenColor(hex, t) {
+  const [r,g,b] = hexToRgb(hex);
+  return `rgb(${Math.round(r*t)},${Math.round(g*t)},${Math.round(b*t)})`;
 }
 
 function makeGradient(ctx, colors, x0, y0, x1, y1) {
@@ -516,6 +476,44 @@ function makeGradient(ctx, colors, x0, y0, x1, y1) {
     colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c));
   }
   return g;
+}
+
+function drawImageCover(ctx, img, dx, dy, dw, dh) {
+  const ir = img.width / img.height;
+  const dr = dw / dh;
+  let sx, sy, sw, sh;
+  if (ir > dr) {
+    sh = img.height; sw = sh * dr;
+    sy = 0;          sx = (img.width - sw) / 2;
+  } else {
+    sw = img.width;  sh = sw / dr;
+    sx = 0;          sy = (img.height - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+function truncateName(ctx, name, maxW) {
+  let nm = name;
+  while (ctx.measureText(nm).width > maxW && nm.length > 1) nm = nm.slice(0, -1);
+  return nm.length < name.length ? nm + '…' : nm;
+}
+
+function drawNameBar(ctx, W, nbH, costW, card, cols, defaultCostBg) {
+  ctx.fillStyle = 'rgba(0,0,0,0.58)';
+  ctx.fillRect(0, 0, W, nbH);
+
+  ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : defaultCostBg;
+  ctx.fillRect(4, 4, costW, nbH - 8);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 26px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 17px 'Noto Sans JP', sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillText(truncateName(ctx, card.name, W - costW - 18), costW + 18, nbH / 2);
 }
 
 
@@ -544,11 +542,13 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.clip();
 
   const cols = card.colors && card.colors.length > 0 ? card.colors : null;
-  const midY = Math.floor(H / 2);
+  const midY = Math.floor(H * 0.65);
 
   // --- フルカード背景（イラスト or カラー or デフォルト）---
   if (card._image && card._image.complete) {
-    ctx.drawImage(card._image, 0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    drawImageCover(ctx, card._image, 0, 0, W, H);
   } else if (cols) {
     ctx.fillStyle = makeGradient(ctx, cols, 0, 0, W, H);
     ctx.fillRect(0, 0, W, H);
@@ -566,44 +566,27 @@ function drawMonsterCard(ctx, card, x, y) {
 
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
-  ctx.fillStyle = 'rgba(0,0,0,0.58)';
-  ctx.fillRect(0, 0, W, nbH);
-
-  // コスト（左端ボックス）
   const costW = 60;
-  ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : '#5a2a0e';
-  ctx.fillRect(4, 4, costW, nbH - 8);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 26px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
+  drawNameBar(ctx, W, nbH, costW, card, cols, '#5a2a0e');
 
-  // カード名（コストの右）
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 24px 'Noto Sans JP', sans-serif`;
-  ctx.textAlign = 'left';
+  // 種族バー（ATK/DEFも同行に右揃えで表示）
+  const raceH = 30;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(0, nbH, W, raceH);
+  ctx.fillStyle = '#e8e4d8';
   ctx.textBaseline = 'middle';
-  let nm = card.name;
-  while (ctx.measureText(nm).width > W - costW - 18 && nm.length > 1) nm = nm.slice(0, -1);
-  if (nm !== card.name) nm += '…';
-  ctx.fillText(nm, costW + 18, nbH / 2);
-
-  // 種族（名前バー直下、左揃え）
   if (card.race) {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(0, nbH, W, 28);
-    ctx.fillStyle = '#e8e4d8';
-    ctx.font = `18px 'Noto Sans JP', sans-serif`;
+    ctx.font = `13px 'Noto Sans JP', sans-serif`;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(card.race, 14, nbH + 14);
+    ctx.fillText(card.race, 14, nbH + raceH / 2);
   }
+  ctx.font = `bold 15px sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${card.atk}  /  ${card.def}`, W - 16, nbH + raceH / 2);
 
   // --- 効果テキスト（下半分）---
-  const statH  = 36;
   const effTop = midY + 10;
-  const effBot = H - statH - 8;
+  const effBot = H - 8;
 
   const flvLH  = 17;
   const flvH   = flvLH * 3;
@@ -624,15 +607,6 @@ function drawMonsterCard(ctx, card, x, y) {
     ctx.textBaseline = 'top';
     wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop, W - 14, flvLH, flvH);
   }
-
-  // --- ATK / DEF バー（最下部）---
-  ctx.fillStyle = cols ? darkenColor(cols[0], 0.48) : 'rgba(30,20,10,0.82)';
-  ctx.fillRect(0, H - statH, W, statH);
-  ctx.fillStyle = '#f0f0f0';
-  ctx.font = `bold 20px sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`${card.atk}  /  ${card.def}`, 14, H - statH / 2 - 3);
 
   // --- 外枠 ---
   roundRect(ctx, 2, 2, W - 4, H - 4, 3);
@@ -671,12 +645,14 @@ function drawMagicCard(ctx, card, x, y) {
   const cols = card.colors && card.colors.length > 0 ? card.colors : null;
 
   // 三等分のY座標
-  const z1 = Math.floor(H / 3);      // イラスト / MAGIC の境界
-  const z2 = Math.floor(H * 2 / 3);  // MAGIC / TRAP の境界
+  const z1 = Math.floor(H * 0.53);   // イラスト / MAGIC の境界
+  const z2 = Math.floor(H * 0.77);   // MAGIC / TRAP の境界
 
   // --- フルカード背景 ---
   if (card._image && card._image.complete) {
-    ctx.drawImage(card._image, 0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    drawImageCover(ctx, card._image, 0, 0, W, H);
   } else if (cols) {
     ctx.fillStyle = makeGradient(ctx, cols, 0, 0, 0, H);
     ctx.fillRect(0, 0, W, H);
@@ -689,13 +665,9 @@ function drawMagicCard(ctx, card, x, y) {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // --- MAGIC ゾーン オーバーレイ（中 1/3）---
+  // --- テキストゾーン オーバーレイ ---
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillRect(0, z1, W, z2 - z1);
-
-  // --- TRAP ゾーン オーバーレイ（下 1/3）---
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillRect(0, z2, W, H - z2);
+  ctx.fillRect(0, z1, W, H - z1);
 
   // ゾーン区切り線
   ctx.strokeStyle = 'rgba(0,0,0,0.25)';
@@ -705,48 +677,15 @@ function drawMagicCard(ctx, card, x, y) {
 
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
-  ctx.fillStyle = 'rgba(0,0,0,0.58)';
-  ctx.fillRect(0, 0, W, nbH);
-
   const costW = 60;
-  ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : '#1a2a50';
-  ctx.fillRect(4, 4, costW, nbH - 8);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 26px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
+  drawNameBar(ctx, W, nbH, costW, card, cols, '#1a2a50');
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 24px 'Noto Sans JP', sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  let nm = card.name;
-  while (ctx.measureText(nm).width > W - costW - 18 && nm.length > 1) nm = nm.slice(0, -1);
-  if (nm !== card.name) nm += '…';
-  ctx.fillText(nm, costW + 18, nbH / 2);
-
-  // --- MAGIC ラベル＋効果テキスト ---
-  const magicColor = cols ? darkenColor(cols[0], 0.5) : '#1a3060';
-  ctx.fillStyle = magicColor;
-  ctx.font = `bold 16px sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText('MAGIC', 7, z1 + 7);
-
+  // --- 効果テキスト（上ゾーン）---
   if (card.effect) {
     ctx.fillStyle = '#1a1814';
     ctx.font = `14px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect, 7, z1 + 28, W - 14, 18, Math.min(z2 - z1 - 36, 18 * 10));
+    wrapText(ctx, card.effect, 7, z1 + 8, W - 14, 18, Math.min(z2 - z1 - 14, 18 * 10));
   }
-
-  // --- TRAP ラベル＋効果テキスト ---
-  const trapColor = cols ? darkenColor(cols[cols.length - 1], 0.5) : '#7a1a40';
-  ctx.fillStyle = trapColor;
-  ctx.font = `bold 16px sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText('TRAP', 7, z2 + 7);
 
   const flvLH2  = 17;
   const flvH2   = flvLH2 * 3;
@@ -755,7 +694,7 @@ function drawMagicCard(ctx, card, x, y) {
   if (card.effect2) {
     ctx.fillStyle = '#1a1814';
     ctx.font = `14px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect2, 7, z2 + 28, W - 14, 18, Math.min(flvTop2 - (z2 + 28) - 4, 18 * 10));
+    wrapText(ctx, card.effect2, 7, z2 + 8, W - 14, 18, Math.min(flvTop2 - (z2 + 8) - 4, 18 * 10));
   }
 
   if (card.flavor) {
@@ -780,6 +719,25 @@ function drawMagicCard(ctx, card, x, y) {
    7. シートのレンダリング
    ============================================= */
 
+function expandCards() {
+  const all = [];
+  cards.forEach(card => { for (let i = 0; i < card.copies; i++) all.push(card); });
+  return all;
+}
+
+function drawGuideLines(ctx, count, pageW, pageH, mar, cardW, cardH, gap) {
+  for (let i = 0; i < count; i++) {
+    const col = i % COLS;
+    const row = Math.floor(i / COLS);
+    const cx  = mar + col * (cardW + gap);
+    const cy  = mar + row * (cardH + gap);
+    ctx.beginPath(); ctx.moveTo(0, cy);          ctx.lineTo(pageW, cy);          ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, cy + cardH);  ctx.lineTo(pageW, cy + cardH);  ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, 0);          ctx.lineTo(cx, pageH);          ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + cardW, 0);  ctx.lineTo(cx + cardW, pageH);  ctx.stroke();
+  }
+}
+
 /**
  * cards 配列の内容をもとに印刷シートを Canvas に描画する
  * カードが0枚のときは空状態メッセージを表示する
@@ -788,12 +746,7 @@ function renderSheet() {
   const canvas  = document.getElementById('print-sheet');
   const emptyEl = document.getElementById('empty-state');
 
-  // copies を展開してフラットなカード配列を作る
-  // 例: copies:3 のカードは同じオブジェクトが3回入る
-  const all = [];
-  cards.forEach(card => {
-    for (let i = 0; i < card.copies; i++) all.push(card);
-  });
+  const all = expandCards();
 
   // カードが空なら empty-state を表示して終了
   if (all.length === 0) {
@@ -820,22 +773,9 @@ function renderSheet() {
   // --- 切り取りガイド線（点線）---
   ctx.strokeStyle = '#cccccc';
   ctx.lineWidth   = 0.4;
-  ctx.setLineDash([2, 5]); // 点線パターン
-
-  all.forEach((_, i) => {
-    const col = i % COLS;
-    const row = Math.floor(i / COLS);
-    const cx  = MAR + col * (CW + GAP);
-    const cy  = MAR + row * (CH + GAP);
-
-    // カードの上辺・下辺・左辺・右辺にラインを引く
-    ctx.beginPath(); ctx.moveTo(0, cy);       ctx.lineTo(A4W, cy);       ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, cy + CH);  ctx.lineTo(A4W, cy + CH);  ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, 0);       ctx.lineTo(cx, A4H);       ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx + CW, 0);  ctx.lineTo(cx + CW, A4H);  ctx.stroke();
-  });
-
-  ctx.setLineDash([]); // 点線を解除
+  ctx.setLineDash([2, 5]);
+  drawGuideLines(ctx, all.length, A4W, A4H, MAR, CW, CH, GAP);
+  ctx.setLineDash([]);
 
   // --- 各カードを描画 ---
   all.forEach((card, i) => {
@@ -869,12 +809,7 @@ function renderSheet() {
  * 非表示の #render-canvas に描画してから a タグでダウンロードする
  */
 function exportPNG() {
-  // カードがなければ中断
-  const all = [];
-  cards.forEach(card => {
-    for (let i = 0; i < card.copies; i++) all.push(card);
-  });
-
+  const all = expandCards();
   if (all.length === 0) {
     alert('シートにカードがありません。');
     return;
@@ -904,19 +839,7 @@ function exportPNG() {
   ctx.strokeStyle = '#cccccc';
   ctx.lineWidth   = 0.8;
   ctx.setLineDash([4, 10]);
-
-  all.forEach((_, i) => {
-    const col = i % COLS;
-    const row = Math.floor(i / COLS);
-    const cx  = eMAR + col * (eCW + eGAP);
-    const cy  = eMAR + row * (eCH + eGAP);
-
-    ctx.beginPath(); ctx.moveTo(0, cy);        ctx.lineTo(eW, cy);        ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, cy + eCH);  ctx.lineTo(eW, cy + eCH);  ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, 0);        ctx.lineTo(cx, eH);        ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx + eCW, 0);  ctx.lineTo(cx + eCW, eH);  ctx.stroke();
-  });
-
+  drawGuideLines(ctx, all.length, eW, eH, eMAR, eCW, eCH, eGAP);
   ctx.setLineDash([]);
 
   // 各カードを高解像度で描画
