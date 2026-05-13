@@ -499,21 +499,27 @@ function truncateName(ctx, name, maxW) {
 }
 
 function drawNameBar(ctx, W, nbH, costW, card, cols, defaultCostBg) {
-  ctx.fillStyle = 'rgba(0,0,0,0.58)';
-  ctx.fillRect(0, 0, W, nbH);
+  const grad = ctx.createLinearGradient(0, 0, 0, nbH + 14);
+  grad.addColorStop(0, 'rgba(0,0,0,0.80)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, nbH + 14);
 
-  ctx.fillStyle = cols ? darkenColor(cols[0], 0.65) : defaultCostBg;
-  ctx.fillRect(4, 4, costW, nbH - 8);
+  ctx.fillStyle = cols ? darkenColor(cols[0], 0.55) : defaultCostBg;
+  ctx.beginPath();
+  roundRect(ctx, 6, 6, costW - 4, nbH - 12, 6);
+  ctx.fill();
+
   ctx.fillStyle = '#ffffff';
   ctx.font = `bold 26px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(card.cost, 4 + costW / 2, nbH / 2);
+  ctx.fillText(card.cost, 6 + (costW - 4) / 2, nbH / 2);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `bold 17px 'Noto Sans JP', sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillText(truncateName(ctx, card.name, W - costW - 18), costW + 18, nbH / 2);
+  ctx.fillText(truncateName(ctx, card.name, W - costW - 16), costW + 14, nbH / 2);
 }
 
 
@@ -538,7 +544,7 @@ function drawMonsterCard(ctx, card, x, y) {
   const W = CW, H = CH;
   ctx.save();
   ctx.translate(x, y);
-  roundRect(ctx, 0, 0, W, H, 4);
+  roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
   const cols = card.colors && card.colors.length > 0 ? card.colors : null;
@@ -561,8 +567,11 @@ function drawMonsterCard(ctx, card, x, y) {
   }
 
   // --- 下半分（効果エリア）半透明白オーバーレイ ---
-  ctx.fillStyle = 'rgba(255,255,255,0.84)';
-  ctx.fillRect(0, midY, W, H - midY);
+  const pad = 12;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.beginPath();
+  roundRect(ctx, pad, midY, W - pad * 2, H - midY - pad, 6);
+  ctx.fill();
 
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
@@ -571,7 +580,7 @@ function drawMonsterCard(ctx, card, x, y) {
 
   // 種族バー（ATK/DEFも同行に右揃えで表示）
   const raceH = 30;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.fillRect(0, nbH, W, raceH);
   ctx.fillStyle = '#e8e4d8';
   ctx.textBaseline = 'middle';
@@ -597,7 +606,7 @@ function drawMonsterCard(ctx, card, x, y) {
     ctx.font = `14px 'Noto Sans JP', sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect, 7, effTop, W - 14, 18, Math.min(flvTop - effTop - 6, 18 * 10));
+    wrapText(ctx, card.effect, pad + 4, effTop, W - (pad + 4) * 2, 18, Math.min(flvTop - effTop - 6, 18 * 10));
   }
 
   if (card.flavor) {
@@ -605,13 +614,13 @@ function drawMonsterCard(ctx, card, x, y) {
     ctx.font = `italic 14px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop, W - 14, flvLH, flvH);
+    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop, W - (pad + 4) * 2, flvLH, flvH);
   }
 
   // --- 外枠 ---
-  roundRect(ctx, 2, 2, W - 4, H - 4, 3);
+  roundRect(ctx, 1, 1, W - 2, H - 2, 11);
   ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#8a6030';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 15;
   ctx.stroke();
 
   ctx.restore();
@@ -639,7 +648,7 @@ function drawMagicCard(ctx, card, x, y) {
   const W = CW, H = CH;
   ctx.save();
   ctx.translate(x, y);
-  roundRect(ctx, 0, 0, W, H, 4);
+  roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
   const cols = card.colors && card.colors.length > 0 ? card.colors : null;
@@ -666,14 +675,16 @@ function drawMagicCard(ctx, card, x, y) {
   }
 
   // --- テキストゾーン オーバーレイ ---
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillRect(0, z1, W, H - z1);
+  const pad = 12;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.beginPath();
+  roundRect(ctx, pad, z1, W - pad * 2, H - z1 - pad, 6);
+  ctx.fill();
 
   // ゾーン区切り線
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.10)';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, z1); ctx.lineTo(W, z1); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, z2); ctx.lineTo(W, z2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pad + 8, z2); ctx.lineTo(W - pad - 8, z2); ctx.stroke();
 
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
@@ -684,17 +695,17 @@ function drawMagicCard(ctx, card, x, y) {
   if (card.effect) {
     ctx.fillStyle = '#1a1814';
     ctx.font = `14px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect, 7, z1 + 8, W - 14, 18, Math.min(z2 - z1 - 14, 18 * 10));
+    wrapText(ctx, card.effect, pad + 4, z1 + 8, W - (pad + 4) * 2, 18, Math.min(z2 - z1 - 14, 18 * 10));
   }
 
   const flvLH2  = 17;
   const flvH2   = flvLH2 * 3;
-  const flvTop2 = card.flavor ? H - 5 - flvH2 : H - 5;
+  const flvTop2 = card.flavor ? H - pad - flvH2 : H - pad;
 
   if (card.effect2) {
     ctx.fillStyle = '#1a1814';
     ctx.font = `14px 'Noto Sans JP', sans-serif`;
-    wrapText(ctx, card.effect2, 7, z2 + 8, W - 14, 18, Math.min(flvTop2 - (z2 + 8) - 4, 18 * 10));
+    wrapText(ctx, card.effect2, pad + 4, z2 + 8, W - (pad + 4) * 2, 18, Math.min(flvTop2 - (z2 + 8) - 4, 18 * 10));
   }
 
   if (card.flavor) {
@@ -702,13 +713,13 @@ function drawMagicCard(ctx, card, x, y) {
     ctx.font = `italic 14px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop2, W - 14, flvLH2, flvH2);
+    wrapText(ctx, `「${card.flavor}」`, W / 2, flvTop2, W - (pad + 4) * 2, flvLH2, flvH2);
   }
 
   // --- 外枠 ---
-  roundRect(ctx, 2, 2, W - 4, H - 4, 3);
+  roundRect(ctx, 1, 1, W - 2, H - 2, 11);
   ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#3a1560';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 15;
   ctx.stroke();
 
   ctx.restore();
