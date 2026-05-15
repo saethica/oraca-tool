@@ -17,12 +17,12 @@ async function openDBPanel() {
   const hint = document.getElementById('db-preview-hint');
   if (hint) hint.style.display = 'block';
   document.getElementById('db-list-body').innerHTML =
-    '<tr><td colspan="11" class="db-loading">読み込み中...</td></tr>';
+    '<tr><td colspan="9" class="db-loading">読み込み中...</td></tr>';
 
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
-      `<tr><td colspan="11" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
+      `<tr><td colspan="9" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
     return;
   }
   dbCards = data || [];
@@ -67,7 +67,7 @@ function renderDBPanel() {
     { key: 'class',      label: '種別',   width: '44px'  },
     { key: 'name',       label: 'カード名'               },
     { key: 'cost',       label: 'コスト', width: '52px'  },
-    { key: 'race',       label: '種族',   width: '100px' },
+    { key: 'race',       label: '種族',   width: '72px'  },
     { key: 'atk',        label: 'ATK',    width: '52px'  },
     { key: 'def',        label: 'DEF',    width: '52px'  },
     { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
@@ -89,7 +89,7 @@ function renderDBPanel() {
   // ボディ
   if (sorted.length === 0) {
     document.getElementById('db-list-body').innerHTML =
-      '<tr><td colspan="11" class="db-loading">登録済みカードがありません</td></tr>';
+      '<tr><td colspan="9" class="db-loading">登録済みカードがありません</td></tr>';
     return;
   }
 
