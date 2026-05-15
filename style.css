@@ -422,46 +422,8 @@ input[type="file"] {
   border: 1px solid var(--border);
 }
 
-/* 色スウォッチ */
-.color-swatches {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.swatch-item {
-  cursor: pointer;
-}
-
-.swatch-item input[type="checkbox"] {
-  display: none;
-}
-
-.swatch {
-  display: block;
-  width: 26px;
-  height: 26px;
-  border-radius: 4px;
-  border: 2px solid transparent;
-  box-shadow: 0 0 0 1px var(--border-strong);
-  transition: border-color 0.15s, transform 0.1s;
-}
-
-.color-anima-wrap {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.anima-field {
-  flex-shrink: 0;
-}
-
-.anima-checkbox-panel {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-  cursor: default;
+.field input[type="checkbox"] {
+  width: auto;
 }
 
 .anima-checkbox {
@@ -470,12 +432,6 @@ input[type="file"] {
   cursor: pointer;
   accent-color: var(--accent);
   margin-top: 2px;
-}
-
-.swatch-item input:checked + .swatch {
-  border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text);
-  transform: scale(1.15);
 }
 
 /* =============================================
@@ -699,7 +655,7 @@ input[type="file"] {
 /* テーブル */
 .db-table {
   width: 100%;
-  min-width: 560px;
+  min-width: 500px;
   border-collapse: collapse;
   font-size: 12px;
   table-layout: auto;
@@ -750,17 +706,6 @@ input[type="file"] {
   color: var(--text-muted);
   padding: 40px !important;
   text-align: center;
-}
-
-/* 色ドット */
-.color-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid rgba(0,0,0,0.2);
-  margin: 0 1px;
-  vertical-align: middle;
 }
 
 /* 操作セル */

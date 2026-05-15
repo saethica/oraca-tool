@@ -5,21 +5,6 @@
 const BUCKET = 'card_images';
 const TABLE  = 'r_card';
 
-// hex[] → ビットマスク整数
-function colorsToInt(colorArray) {
-  return (colorArray || []).reduce((bits, hex) => {
-    const idx = CARD_COLORS.findIndex(c => c.hex === hex);
-    return idx >= 0 ? bits | (1 << idx) : bits;
-  }, 0);
-}
-
-// ビットマスク整数 → hex[]（panel.js でも使用）
-function intToColorHexes(colorInt) {
-  return CARD_COLORS
-    .filter((_, i) => (colorInt || 0) & (1 << i))
-    .map(c => c.hex);
-}
-
 // ─── カードサイズにリサイズして JPEG 変換 ────
 function compressToJpeg(dataURL) {
   return new Promise((resolve, reject) => {
@@ -71,7 +56,6 @@ function buildRow(card, imagePath) {
     class:      card.type === 'monster' ? 0 : 1,
     name:       card.name    || null,
     cost:       card.cost    ?? null,
-    color:      colorsToInt(card.colors),
     race:       card.race    || null,
     skill1:     card.effect  || null,
     skill2:     card.effect2 || null,
@@ -132,19 +116,32 @@ async function saveAllCards() {
 
   let savedCount = 0;
   let errorCount = 0;
+  const updatedDbIds    = new Set();
+  const updatedImgPaths = new Map(); // _dbId → UPDATE後の画像パス
 
   for (const card of cards) {
     if (card._saved) continue;
 
-    const isUpdate = !!card._dbId;
-    const { data, error, imagePath } = isUpdate
-      ? await updateCardInDB(card)
-      : await saveCardToDB(card);
+    // 同一_dbIdが既にこのバッチでUPDATE済みなら新規INSERTとして扱う
+    const isUpdate = !!card._dbId && !updatedDbIds.has(card._dbId);
+    let result;
+    if (isUpdate) {
+      result = await updateCardInDB(card);
+    } else {
+      // UPDATE済みの場合は更新後の画像パスを引き継ぐ（削除済みの古いパスを参照しないよう）
+      const inheritedPath = updatedImgPaths.get(card._dbId) ?? card._imagePath;
+      result = await saveCardToDB({ ...card, _dbId: null, _imagePath: inheritedPath });
+    }
 
+    const { data, error, imagePath } = result;
     if (error) {
       console.error(`カード「${card.name}」の保存失敗:`, error.message);
       errorCount++;
     } else {
+      if (isUpdate) {
+        updatedDbIds.add(card._dbId);
+        updatedImgPaths.set(card._dbId, imagePath);
+      }
       card._saved     = true;
       card._dbId      = data.id;
       card._imagePath = imagePath ?? card._imagePath;

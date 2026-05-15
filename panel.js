@@ -67,7 +67,6 @@ function renderDBPanel() {
     { key: 'class',      label: '種別',   width: '44px'  },
     { key: 'name',       label: 'カード名'               },
     { key: 'cost',       label: 'コスト', width: '52px'  },
-    { key: 'color',      label: '色',     width: '76px'  },
     { key: 'race',       label: '種族',   width: '100px' },
     { key: 'atk',        label: 'ATK',    width: '52px'  },
     { key: 'def',        label: 'DEF',    width: '52px'  },
@@ -98,7 +97,6 @@ function renderDBPanel() {
     const isMonster  = card.class === 0;
     const typeLabel  = isMonster ? 'M' : 'S';
     const typeClass  = isMonster ? 'monster' : 'magic';
-    const colorDots  = renderColorDots(card.color || 0);
     const dash       = '<span style="color:var(--text-muted)">—</span>';
     const atkCell    = isMonster ? (card.atk ?? '0') : dash;
     const defCell    = isMonster ? (card.def ?? '0') : dash;
@@ -113,7 +111,6 @@ function renderDBPanel() {
         </td>
         <td class="db-td db-td-name">${escapeHtml(card.name || '名称未設定')}</td>
         <td class="db-td db-td-center">${card.cost ?? '—'}</td>
-        <td class="db-td db-td-center">${colorDots}</td>
         <td class="db-td">${escapeHtml(card.race || '—')}</td>
         <td class="db-td db-td-center">${atkCell}</td>
         <td class="db-td db-td-center">${defCell}</td>
@@ -144,14 +141,6 @@ function sortIndicator(col) {
     : '<span class="sort-icon active">▼</span>';
 }
 
-// ─── 色ドット HTML ────────────────────────────
-function renderColorDots(colorInt) {
-  return CARD_COLORS
-    .filter((_, i) => (colorInt || 0) & (1 << i))
-    .map(c => `<span class="color-dot" style="background:${c.hex}" title="${c.name}"></span>`)
-    .join('');
-}
-
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -174,10 +163,10 @@ function dbCardToLocal(dbCard) {
     effect2: dbCard.skill2 || '',
     flavor:  dbCard.flavor || '',
     race:    dbCard.race   || '',
-    atk:     dbCard.atk    ?? 0,
-    def:     dbCard.def    ?? 0,
-    colors:  intToColorHexes(dbCard.color || 0),
-    _image:  null,
+    atk:      dbCard.atk       ?? 0,
+    def:      dbCard.def       ?? 0,
+    animaFlg: dbCard.anima_flg ?? false,
+    _image:   null,
   };
 }
 
@@ -256,7 +245,6 @@ async function copyCardToSheet(dbCardId) {
     def:        dbCard.def       ?? 0,
     animaFlg:   dbCard.anima_flg ?? false,
     copies:     allowed,
-    colors:     intToColorHexes(dbCard.color || 0),
     imageData:  null,
     _image:     null,
     _dbId:      dbCard.id,
@@ -306,14 +294,21 @@ async function deleteCardFromDB(dbCardId) {
 
   if (!confirm(`「${dbCard.name || '名称未設定'}」を削除しますか？\nこの操作は取り消せません。`)) return;
 
-  if (dbCard.image_path) {
-    await sb.storage.from(BUCKET).remove([dbCard.image_path]);
-  }
-
   const { error } = await sb.from(TABLE).delete().eq('id', dbCardId);
   if (error) {
     alert(`削除失敗: ${error.message}`);
     return;
+  }
+
+  // DBレコード削除後、他レコードが同じ画像パスを参照していなければストレージも削除
+  if (dbCard.image_path) {
+    const { data: refs } = await sb
+      .from(TABLE)
+      .select('id')
+      .eq('image_path', dbCard.image_path);
+    if (!refs || refs.length === 0) {
+      await sb.storage.from(BUCKET).remove([dbCard.image_path]);
+    }
   }
 
   dbCards = dbCards.filter(c => c.id !== dbCardId);
