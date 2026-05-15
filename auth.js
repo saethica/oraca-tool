@@ -90,13 +90,17 @@ async function signOut() {
 
 // ─── UI 表示制御 ──────────────────────────────
 function showApp(user) {
+  window.isAdmin = ADMIN_EMAILS.includes(user.email);
   document.getElementById('auth-overlay').style.display = 'none';
   document.getElementById('app-root').style.display     = 'contents'; // 透過ラッパー：子要素が body 直下扱いになる
   document.getElementById('user-email-display').textContent = user.email;
   document.getElementById('btn-logout').style.display   = 'inline-flex';
+  const badge = document.getElementById('admin-badge');
+  if (badge) badge.style.display = window.isAdmin ? 'inline-flex' : 'none';
 }
 
 function showAuthOverlay() {
+  window.isAdmin = false;
   document.getElementById('auth-overlay').style.display = 'flex';
   document.getElementById('app-root').style.display     = 'none';
   document.getElementById('btn-logout').style.display   = 'none';

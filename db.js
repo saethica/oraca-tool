@@ -78,7 +78,7 @@ async function saveCardToDB(card) {
     catch (e) { return { error: e }; }
   }
 
-  const row = { user_id: user.id, ...buildRow(card, imagePath) };
+  const row = { user_id: user.id, user_email: user.email, ...buildRow(card, imagePath) };
   const { data, error } = await sb.from(TABLE).insert(row).select('id').single();
   return { data, error, imagePath };
 }
@@ -101,7 +101,6 @@ async function updateCardInDB(card) {
     .from(TABLE)
     .update(buildRow(card, imagePath))
     .eq('id', card._dbId)
-    .eq('user_id', user.id)
     .select('id')
     .single();
   return { data, error, imagePath };

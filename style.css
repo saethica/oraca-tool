@@ -563,9 +563,9 @@ input[type="file"] {
   background: rgba(255, 253, 249, 0.96);
   border-radius: 6px;
   box-shadow: 0 12px 60px rgba(0,0,0,0.28);
-  width: 88vw;
-  max-width: 1100px;
-  height: 84vh;
+  width: 94vw;
+  max-width: 1500px;
+  height: 88vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -766,6 +766,7 @@ input[type="file"] {
 .db-td-center { text-align: center; }
 .db-td-name   { max-width: 180px; font-weight: 500; }
 .db-td-op     { white-space: nowrap; }
+.db-td-owner  { font-size: 11px; color: var(--text-muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .db-row:hover td { background: #f9f7f3; }
 
@@ -910,6 +911,19 @@ input[type="file"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: #b8860b;
+  color: #fff8e8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-radius: 10px;
+  border: 1px solid #d4a017;
 }
 
 .btn-logout {

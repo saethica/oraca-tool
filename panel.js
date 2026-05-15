@@ -27,13 +27,14 @@ async function openDBPanel() {
   if (canvas) canvas.style.display = 'none';
   const hint = document.getElementById('db-preview-hint');
   if (hint) hint.style.display = 'block';
+  const loadingCols = window.isAdmin ? 10 : 9;
   document.getElementById('db-list-body').innerHTML =
-    '<tr><td colspan="9" class="db-loading">読み込み中...</td></tr>';
+    `<tr><td colspan="${loadingCols}" class="db-loading">読み込み中...</td></tr>`;
 
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
-      `<tr><td colspan="9" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
+      `<tr><td colspan="${loadingCols}" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
     return;
   }
   dbCards = data || [];
@@ -109,6 +110,10 @@ function renderDBPanel() {
     { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
     { key: 'created_at', label: '登録日', width: '68px'  },
   ];
+  if (window.isAdmin) {
+    colDefs.push({ key: 'user_email', label: '登録者', width: '130px', noSort: true });
+  }
+  const totalCols = colDefs.length + 1; // +1 for 操作列
 
   // ヘッダー
   document.getElementById('db-list-head').innerHTML = `
@@ -125,7 +130,7 @@ function renderDBPanel() {
   // ボディ
   if (sorted.length === 0) {
     document.getElementById('db-list-body').innerHTML =
-      '<tr><td colspan="9" class="db-loading">登録済みカードがありません</td></tr>';
+      `<tr><td colspan="${totalCols}" class="db-loading">登録済みカードがありません</td></tr>`;
     return;
   }
 
@@ -154,6 +159,9 @@ function renderDBPanel() {
           <input type="checkbox" class="anima-checkbox-panel" ${card.anima_flg ? 'checked' : ''} disabled>
         </td>
         <td class="db-td db-td-center">${dateStr}</td>
+        ${window.isAdmin ? `<td class="db-td db-td-owner" title="${escapeHtml(card.user_email || card.user_id || '')}">
+          ${escapeHtml((card.user_email || card.user_id || '').split('@')[0])}
+        </td>` : ''}
         <td class="db-td db-td-op">
           <div class="db-op-wrap">
             <select id="copies-${card.id}" class="db-copies-select">
