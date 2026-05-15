@@ -4,6 +4,7 @@
 
 let dbCards          = [];
 let panelSort        = { col: 'created_at', dir: 'desc' };
+let panelFilter      = { name: '', type: 'all', anima: false };
 let hoveredDbCardId  = null;
 const previewImgCache = {};
 
@@ -12,6 +13,16 @@ async function openDBPanel() {
   const panel = document.getElementById('db-panel');
   panel.style.display = 'flex';
   hoveredDbCardId = null;
+
+  // フィルターをリセット
+  panelFilter = { name: '', type: 'all', anima: false };
+  const nameEl  = document.getElementById('db-filter-name');
+  const animaEl = document.getElementById('db-filter-anima');
+  if (nameEl)  nameEl.value   = '';
+  if (animaEl) animaEl.checked = false;
+  document.querySelectorAll('.db-filter-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.type === 'all')
+  );
   const canvas = document.getElementById('db-preview-canvas');
   if (canvas) canvas.style.display = 'none';
   const hint = document.getElementById('db-preview-hint');
@@ -58,9 +69,34 @@ function getSortedDBCards() {
   });
 }
 
+// ─── フィルター適用 ───────────────────────────
+function getFilteredCards() {
+  const { name, type, anima } = panelFilter;
+  return getSortedDBCards().filter(card => {
+    if (type === 'monster' && card.class !== 0) return false;
+    if (type === 'magic'   && card.class !== 1) return false;
+    if (anima && !card.anima_flg)               return false;
+    if (name  && !(card.name || '').toLowerCase().includes(name)) return false;
+    return true;
+  });
+}
+
+function applyPanelFilter() {
+  panelFilter.name  = (document.getElementById('db-filter-name')?.value  || '').trim().toLowerCase();
+  panelFilter.anima =  document.getElementById('db-filter-anima')?.checked ?? false;
+  renderDBPanel();
+}
+
+function setPanelTypeFilter(type, btn) {
+  panelFilter.type = type;
+  document.querySelectorAll('.db-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDBPanel();
+}
+
 // ─── パネルを描画 ─────────────────────────────
 function renderDBPanel() {
-  const sorted = getSortedDBCards();
+  const sorted = getFilteredCards();
   document.getElementById('db-panel-count').textContent = `${sorted.length}枚`;
 
   const colDefs = [
