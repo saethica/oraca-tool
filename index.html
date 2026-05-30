@@ -36,6 +36,7 @@
       <h1>オラカ作成ツール</h1>
       <div class="header-right">
         <span id="user-email-display" class="user-email-display"></span>
+        <span id="admin-badge" class="admin-badge" style="display:none">管理者</span>
         <button class="btn-logout" id="btn-logout" style="display:none" onclick="signOut()">ログアウト</button>
         <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
         <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
@@ -107,6 +108,18 @@
       <div class="db-panel-header">
         <span class="db-panel-title">登録済みカード一覧 <span id="db-panel-count" class="db-panel-count"></span></span>
         <button class="db-panel-close" onclick="closeDBPanel()">✕</button>
+      </div>
+      <div class="db-panel-filter">
+        <input type="text" id="db-filter-name" class="db-filter-input" placeholder="カード名で検索..." oninput="applyPanelFilter()">
+        <div class="db-filter-type-group">
+          <button class="db-filter-btn active" data-type="all"     onclick="setPanelTypeFilter('all',this)">全て</button>
+          <button class="db-filter-btn"        data-type="monster" onclick="setPanelTypeFilter('monster',this)">モンスター</button>
+          <button class="db-filter-btn"        data-type="magic"   onclick="setPanelTypeFilter('magic',this)">魔法</button>
+        </div>
+        <label class="db-filter-anima-label">
+          <input type="checkbox" id="db-filter-anima" onchange="applyPanelFilter()">
+          神獣のみ
+        </label>
       </div>
       <div class="db-panel-content">
         <div class="db-panel-body">

@@ -80,6 +80,7 @@ function switchType(type, btn) {
 
   document.querySelectorAll('.type-toggle button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+  document.querySelector('.btn-add').textContent = 'シートに追加';
   renderForm();
 }
 
@@ -117,17 +118,9 @@ function renderForm() {
             <label>コスト</label>
             <input type="number" id="f-cost" value="3" min="0" max="99">
           </div>
-          <div class="color-anima-wrap">
-            <div class="field">
-              <label>色</label>
-              <div class="color-swatches">
-                ${CARD_COLORS.map(c => `<label class="swatch-item"><input type="checkbox" name="f-color" value="${c.hex}"><span class="swatch" style="background:${c.hex}" title="${c.name}"></span></label>`).join('')}
-              </div>
-            </div>
-            <div class="field anima-field">
-              <label for="f-anima">神獣</label>
-              <input type="checkbox" id="f-anima" class="anima-checkbox">
-            </div>
+          <div class="field" style="align-items:flex-start">
+            <label for="f-anima">神獣</label>
+            <input type="checkbox" id="f-anima" class="anima-checkbox">
           </div>
         </div>
       </div>
@@ -182,17 +175,9 @@ function renderForm() {
           <img id="f-image-preview" class="image-preview">
         </div>
 
-        <div class="field-row" style="grid-template-columns:64px 1fr;align-items:start">
-          <div class="field">
-            <label>コスト</label>
-            <input type="number" id="f-cost" value="2" min="0" max="99">
-          </div>
-          <div class="field">
-            <label>色</label>
-            <div class="color-swatches">
-              ${CARD_COLORS.map(c => `<label class="swatch-item"><input type="checkbox" name="f-color" value="${c.hex}"><span class="swatch" style="background:${c.hex}" title="${c.name}"></span></label>`).join('')}
-            </div>
-          </div>
+        <div class="field" style="max-width:80px">
+          <label>コスト</label>
+          <input type="number" id="f-cost" value="2" min="0" max="99">
         </div>
       </div>
 
@@ -256,7 +241,6 @@ function addCard() {
   const effect = document.getElementById('f-effect')?.value.trim()  || '';
   const flavor = document.getElementById('f-flavor')?.value.trim()  || '';
   const copies = Math.max(1, parseInt(document.getElementById('f-copies')?.value) || 1);
-  const colors    = [...document.querySelectorAll('input[name="f-color"]:checked')].map(el => el.value);
   const animaFlg  = document.getElementById('f-anima')?.checked ?? false;
 
   const readTypeFields = card => {
@@ -278,7 +262,6 @@ function addCard() {
     c.effect    = effect;
     c.flavor    = flavor;
     c.copies    = Math.min(Math.max(1, copies), available);
-    c.colors    = colors;
     c.imageData = currentImageData;
     c._image    = currentImage;
     c._saved    = false;
@@ -297,7 +280,7 @@ function addCard() {
   const allowed = Math.min(copies, MAX - total);
   if (allowed <= 0) { alert(`シートが満杯です（最大 ${MAX} 枚）`); return; }
 
-  const card = { type: cardType, name, cost, effect, flavor, copies: allowed, colors, imageData: currentImageData, _image: currentImage };
+  const card = { type: cardType, name, cost, effect, flavor, copies: allowed, imageData: currentImageData, _image: currentImage };
   readTypeFields(card);
   cards.push(card);
   currentImageData = null;
@@ -313,6 +296,15 @@ function addCard() {
  * @param {number} index - cards 配列のインデックス
  */
 function removeCard(index) {
+  if (editingIndex === index) {
+    editingIndex = -1;
+    currentImageData = null;
+    currentImage     = null;
+    document.querySelector('.btn-add').textContent = 'シートに追加';
+    renderForm();
+  } else if (editingIndex > index) {
+    editingIndex--;
+  }
   cards.splice(index, 1);
   updateChips();
   renderSheet();
@@ -345,10 +337,6 @@ function editCard(index) {
   } else {
     document.getElementById('f-effect2').value = card.effect2 || '';
   }
-
-  document.querySelectorAll('input[name="f-color"]').forEach(cb => {
-    cb.checked = (card.colors || []).includes(cb.value);
-  });
 
   currentImageData = card.imageData || null;
   currentImage     = card._image    || null;
@@ -458,26 +446,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function hexToRgb(hex) {
-  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
-}
-
-function darkenColor(hex, t) {
-  const [r,g,b] = hexToRgb(hex);
-  return `rgb(${Math.round(r*t)},${Math.round(g*t)},${Math.round(b*t)})`;
-}
-
-function makeGradient(ctx, colors, x0, y0, x1, y1) {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  if (colors.length === 1) {
-    g.addColorStop(0, colors[0]);
-    g.addColorStop(1, colors[0]);
-  } else {
-    colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c));
-  }
-  return g;
-}
-
 function drawImageCover(ctx, img, dx, dy, dw, dh) {
   const ir = img.width / img.height;
   const dr = dw / dh;
@@ -498,14 +466,14 @@ function truncateName(ctx, name, maxW) {
   return nm.length < name.length ? nm + '…' : nm;
 }
 
-function drawNameBar(ctx, W, nbH, costW, card, cols, defaultCostBg) {
+function drawNameBar(ctx, W, nbH, costW, card, costBg) {
   const grad = ctx.createLinearGradient(0, 0, 0, nbH + 14);
   grad.addColorStop(0, 'rgba(0,0,0,0.80)');
   grad.addColorStop(1, 'rgba(0,0,0,0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, nbH + 14);
 
-  ctx.fillStyle = cols ? darkenColor(cols[0], 0.55) : defaultCostBg;
+  ctx.fillStyle = costBg;
   ctx.beginPath();
   roundRect(ctx, 6, 6, costW - 4, nbH - 12, 6);
   ctx.fill();
@@ -547,21 +515,18 @@ function drawMonsterCard(ctx, card, x, y) {
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  const cols = card.colors && card.colors.length > 0 ? card.colors : null;
+  const theme = card.animaFlg ? CARD_THEMES.anima : CARD_THEMES.monster;
   const midY = Math.floor(H * 0.65);
 
-  // --- フルカード背景（イラスト or カラー or デフォルト）---
+  // --- フルカード背景（イラスト or テーマ色）---
   if (card._image && card._image.complete) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
     drawImageCover(ctx, card._image, 0, 0, W, H);
-  } else if (cols) {
-    ctx.fillStyle = makeGradient(ctx, cols, 0, 0, W, H);
-    ctx.fillRect(0, 0, W, H);
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#c8b898');
-    bg.addColorStop(1, '#e8d8b0');
+    bg.addColorStop(0, theme.bg[0]);
+    bg.addColorStop(1, theme.bg[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
   }
@@ -576,7 +541,7 @@ function drawMonsterCard(ctx, card, x, y) {
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
   const costW = 60;
-  drawNameBar(ctx, W, nbH, costW, card, cols, '#5a2a0e');
+  drawNameBar(ctx, W, nbH, costW, card, theme.cost);
 
   // 種族バー（ATK/DEFも同行に右揃えで表示）
   const raceH = 30;
@@ -619,7 +584,7 @@ function drawMonsterCard(ctx, card, x, y) {
 
   // --- 外枠 ---
   roundRect(ctx, 1, 1, W - 2, H - 2, 11);
-  ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#8a6030';
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 15;
   ctx.stroke();
 
@@ -651,7 +616,7 @@ function drawMagicCard(ctx, card, x, y) {
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  const cols = card.colors && card.colors.length > 0 ? card.colors : null;
+  const theme = CARD_THEMES.magic;
 
   // 三等分のY座標
   const z1 = Math.floor(H * 0.53);   // イラスト / MAGIC の境界
@@ -662,14 +627,10 @@ function drawMagicCard(ctx, card, x, y) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
     drawImageCover(ctx, card._image, 0, 0, W, H);
-  } else if (cols) {
-    ctx.fillStyle = makeGradient(ctx, cols, 0, 0, 0, H);
-    ctx.fillRect(0, 0, W, H);
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0,    '#1a3060');
-    bg.addColorStop(0.5,  '#3d2060');
-    bg.addColorStop(1,    '#7a1a40');
+    bg.addColorStop(0, theme.bg[0]);
+    bg.addColorStop(1, theme.bg[1]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
   }
@@ -689,7 +650,7 @@ function drawMagicCard(ctx, card, x, y) {
   // --- 名前バー（上部オーバーレイ）---
   const nbH = 56;
   const costW = 60;
-  drawNameBar(ctx, W, nbH, costW, card, cols, '#1a2a50');
+  drawNameBar(ctx, W, nbH, costW, card, theme.cost);
 
   // --- 効果テキスト（上ゾーン）---
   if (card.effect) {
@@ -718,7 +679,7 @@ function drawMagicCard(ctx, card, x, y) {
 
   // --- 外枠 ---
   roundRect(ctx, 1, 1, W - 2, H - 2, 11);
-  ctx.strokeStyle = cols ? makeGradient(ctx, cols, 0, 0, W, 0) : '#3a1560';
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 15;
   ctx.stroke();
 

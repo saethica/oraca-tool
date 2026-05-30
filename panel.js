@@ -4,6 +4,7 @@
 
 let dbCards          = [];
 let panelSort        = { col: 'created_at', dir: 'desc' };
+let panelFilter      = { name: '', type: 'all', anima: false };
 let hoveredDbCardId  = null;
 const previewImgCache = {};
 
@@ -12,17 +13,28 @@ async function openDBPanel() {
   const panel = document.getElementById('db-panel');
   panel.style.display = 'flex';
   hoveredDbCardId = null;
+
+  // フィルターをリセット
+  panelFilter = { name: '', type: 'all', anima: false };
+  const nameEl  = document.getElementById('db-filter-name');
+  const animaEl = document.getElementById('db-filter-anima');
+  if (nameEl)  nameEl.value   = '';
+  if (animaEl) animaEl.checked = false;
+  document.querySelectorAll('.db-filter-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.type === 'all')
+  );
   const canvas = document.getElementById('db-preview-canvas');
   if (canvas) canvas.style.display = 'none';
   const hint = document.getElementById('db-preview-hint');
   if (hint) hint.style.display = 'block';
+  const loadingCols = window.isAdmin ? 10 : 9;
   document.getElementById('db-list-body').innerHTML =
-    '<tr><td colspan="11" class="db-loading">読み込み中...</td></tr>';
+    `<tr><td colspan="${loadingCols}" class="db-loading">読み込み中...</td></tr>`;
 
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
-      `<tr><td colspan="11" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
+      `<tr><td colspan="${loadingCols}" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
     return;
   }
   dbCards = data || [];
@@ -58,22 +70,50 @@ function getSortedDBCards() {
   });
 }
 
+// ─── フィルター適用 ───────────────────────────
+function getFilteredCards() {
+  const { name, type, anima } = panelFilter;
+  return getSortedDBCards().filter(card => {
+    if (type === 'monster' && card.class !== 0) return false;
+    if (type === 'magic'   && card.class !== 1) return false;
+    if (anima && !card.anima_flg)               return false;
+    if (name  && !(card.name || '').toLowerCase().includes(name)) return false;
+    return true;
+  });
+}
+
+function applyPanelFilter() {
+  panelFilter.name  = (document.getElementById('db-filter-name')?.value  || '').trim().toLowerCase();
+  panelFilter.anima =  document.getElementById('db-filter-anima')?.checked ?? false;
+  renderDBPanel();
+}
+
+function setPanelTypeFilter(type, btn) {
+  panelFilter.type = type;
+  document.querySelectorAll('.db-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDBPanel();
+}
+
 // ─── パネルを描画 ─────────────────────────────
 function renderDBPanel() {
-  const sorted = getSortedDBCards();
+  const sorted = getFilteredCards();
   document.getElementById('db-panel-count').textContent = `${sorted.length}枚`;
 
   const colDefs = [
     { key: 'class',      label: '種別',   width: '44px'  },
     { key: 'name',       label: 'カード名'               },
     { key: 'cost',       label: 'コスト', width: '52px'  },
-    { key: 'color',      label: '色',     width: '76px'  },
-    { key: 'race',       label: '種族',   width: '100px' },
+    { key: 'race',       label: '種族',   width: '72px'  },
     { key: 'atk',        label: 'ATK',    width: '52px'  },
     { key: 'def',        label: 'DEF',    width: '52px'  },
     { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
     { key: 'created_at', label: '登録日', width: '68px'  },
   ];
+  if (window.isAdmin) {
+    colDefs.push({ key: 'user_email', label: '登録者', width: '130px', noSort: true });
+  }
+  const totalCols = colDefs.length + 1; // +1 for 操作列
 
   // ヘッダー
   document.getElementById('db-list-head').innerHTML = `
@@ -90,7 +130,7 @@ function renderDBPanel() {
   // ボディ
   if (sorted.length === 0) {
     document.getElementById('db-list-body').innerHTML =
-      '<tr><td colspan="11" class="db-loading">登録済みカードがありません</td></tr>';
+      `<tr><td colspan="${totalCols}" class="db-loading">登録済みカードがありません</td></tr>`;
     return;
   }
 
@@ -98,7 +138,6 @@ function renderDBPanel() {
     const isMonster  = card.class === 0;
     const typeLabel  = isMonster ? 'M' : 'S';
     const typeClass  = isMonster ? 'monster' : 'magic';
-    const colorDots  = renderColorDots(card.color || 0);
     const dash       = '<span style="color:var(--text-muted)">—</span>';
     const atkCell    = isMonster ? (card.atk ?? '0') : dash;
     const defCell    = isMonster ? (card.def ?? '0') : dash;
@@ -113,7 +152,6 @@ function renderDBPanel() {
         </td>
         <td class="db-td db-td-name">${escapeHtml(card.name || '名称未設定')}</td>
         <td class="db-td db-td-center">${card.cost ?? '—'}</td>
-        <td class="db-td db-td-center">${colorDots}</td>
         <td class="db-td">${escapeHtml(card.race || '—')}</td>
         <td class="db-td db-td-center">${atkCell}</td>
         <td class="db-td db-td-center">${defCell}</td>
@@ -121,6 +159,9 @@ function renderDBPanel() {
           <input type="checkbox" class="anima-checkbox-panel" ${card.anima_flg ? 'checked' : ''} disabled>
         </td>
         <td class="db-td db-td-center">${dateStr}</td>
+        ${window.isAdmin ? `<td class="db-td db-td-owner" title="${escapeHtml(card.user_email || card.user_id || '')}">
+          ${escapeHtml((card.user_email || card.user_id || '').split('@')[0])}
+        </td>` : ''}
         <td class="db-td db-td-op">
           <div class="db-op-wrap">
             <select id="copies-${card.id}" class="db-copies-select">
@@ -142,14 +183,6 @@ function sortIndicator(col) {
   return panelSort.dir === 'asc'
     ? '<span class="sort-icon active">▲</span>'
     : '<span class="sort-icon active">▼</span>';
-}
-
-// ─── 色ドット HTML ────────────────────────────
-function renderColorDots(colorInt) {
-  return CARD_COLORS
-    .filter((_, i) => (colorInt || 0) & (1 << i))
-    .map(c => `<span class="color-dot" style="background:${c.hex}" title="${c.name}"></span>`)
-    .join('');
 }
 
 function escapeHtml(str) {
@@ -174,10 +207,10 @@ function dbCardToLocal(dbCard) {
     effect2: dbCard.skill2 || '',
     flavor:  dbCard.flavor || '',
     race:    dbCard.race   || '',
-    atk:     dbCard.atk    ?? 0,
-    def:     dbCard.def    ?? 0,
-    colors:  intToColorHexes(dbCard.color || 0),
-    _image:  null,
+    atk:      dbCard.atk       ?? 0,
+    def:      dbCard.def       ?? 0,
+    animaFlg: dbCard.anima_flg ?? false,
+    _image:   null,
   };
 }
 
@@ -256,7 +289,6 @@ async function copyCardToSheet(dbCardId) {
     def:        dbCard.def       ?? 0,
     animaFlg:   dbCard.anima_flg ?? false,
     copies:     allowed,
-    colors:     intToColorHexes(dbCard.color || 0),
     imageData:  null,
     _image:     null,
     _dbId:      dbCard.id,
@@ -306,14 +338,21 @@ async function deleteCardFromDB(dbCardId) {
 
   if (!confirm(`「${dbCard.name || '名称未設定'}」を削除しますか？\nこの操作は取り消せません。`)) return;
 
-  if (dbCard.image_path) {
-    await sb.storage.from(BUCKET).remove([dbCard.image_path]);
-  }
-
   const { error } = await sb.from(TABLE).delete().eq('id', dbCardId);
   if (error) {
     alert(`削除失敗: ${error.message}`);
     return;
+  }
+
+  // DBレコード削除後、他レコードが同じ画像パスを参照していなければストレージも削除
+  if (dbCard.image_path) {
+    const { data: refs } = await sb
+      .from(TABLE)
+      .select('id')
+      .eq('image_path', dbCard.image_path);
+    if (!refs || refs.length === 0) {
+      await sb.storage.from(BUCKET).remove([dbCard.image_path]);
+    }
   }
 
   dbCards = dbCards.filter(c => c.id !== dbCardId);
