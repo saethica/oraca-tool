@@ -61,7 +61,9 @@ function buildRow(card, imagePath) {
     skill2:     card.effect2 || null,
     flavor:     card.flavor  || null,
     atk:        card.type === 'monster' ? (card.atk ?? null) : null,
-    def:        card.type === 'monster' ? (card.def ?? null) : null,
+    atk_left:   card.type === 'monster' ? (card.atkDirs?.[0] ?? false) : false,
+    atk_front:  card.type === 'monster' ? (card.atkDirs?.[1] ?? false) : false,
+    atk_right:  card.type === 'monster' ? (card.atkDirs?.[2] ?? false) : false,
     image_path: imagePath,
     anima_flg:  card.animaFlg ?? false,
   };

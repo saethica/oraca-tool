@@ -106,7 +106,7 @@ function renderDBPanel() {
     { key: 'cost',       label: 'コスト', width: '52px'  },
     { key: 'race',       label: '種族',   width: '72px'  },
     { key: 'atk',        label: 'ATK',    width: '52px'  },
-    { key: 'def',        label: 'DEF',    width: '52px'  },
+    { key: 'atk_front',  label: '攻撃方向', width: '68px', noSort: true },
     { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
     { key: 'created_at', label: '登録日', width: '68px'  },
   ];
@@ -140,7 +140,12 @@ function renderDBPanel() {
     const typeClass  = isMonster ? 'monster' : 'magic';
     const dash       = '<span style="color:var(--text-muted)">—</span>';
     const atkCell    = isMonster ? (card.atk ?? '0') : dash;
-    const defCell    = isMonster ? (card.def ?? '0') : dash;
+    const dirCell    = isMonster
+      ? ['左','前','右'].map((label, i) => {
+          const on = [card.atk_left, card.atk_front, card.atk_right][i];
+          return `<span style="color:${on ? '#c88050' : 'var(--text-muted)'}">${label}</span>`;
+        }).join('')
+      : dash;
     const dateStr    = card.created_at
       ? new Date(card.created_at).toLocaleDateString('ja-JP', { month:'2-digit', day:'2-digit' })
       : '—';
@@ -154,7 +159,7 @@ function renderDBPanel() {
         <td class="db-td db-td-center">${card.cost ?? '—'}</td>
         <td class="db-td">${escapeHtml(card.race || '—')}</td>
         <td class="db-td db-td-center">${atkCell}</td>
-        <td class="db-td db-td-center">${defCell}</td>
+        <td class="db-td db-td-center">${dirCell}</td>
         <td class="db-td db-td-center">
           <input type="checkbox" class="anima-checkbox-panel" ${card.anima_flg ? 'checked' : ''} disabled>
         </td>
@@ -208,7 +213,7 @@ function dbCardToLocal(dbCard) {
     flavor:  dbCard.flavor || '',
     race:    dbCard.race   || '',
     atk:      dbCard.atk       ?? 0,
-    def:      dbCard.def       ?? 0,
+    atkDirs:  [dbCard.atk_left ?? false, dbCard.atk_front ?? false, dbCard.atk_right ?? false],
     animaFlg: dbCard.anima_flg ?? false,
     _image:   null,
   };
@@ -286,7 +291,7 @@ async function copyCardToSheet(dbCardId) {
     flavor:     dbCard.flavor || '',
     race:       dbCard.race      || '',
     atk:        dbCard.atk       ?? 0,
-    def:        dbCard.def       ?? 0,
+    atkDirs:    [dbCard.atk_left ?? false, dbCard.atk_front ?? false, dbCard.atk_right ?? false],
     animaFlg:   dbCard.anima_flg ?? false,
     copies:     allowed,
     imageData:  null,
