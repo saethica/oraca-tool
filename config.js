@@ -15,8 +15,8 @@ const CARD_THEMES = {
     labelText:  '#cacfd3',
     textColor:  '#cacfd3',
     flavorText: '#cacfd3',
-    footBtnOn:  '#774a4a',
-    footBtnOff: '#444444',
+    footBtnOn:  '#805d5d',
+    footBtnOff: '#727272',
   },
   magic: {
     bg:         '#000000',
@@ -36,6 +36,6 @@ const CARD_THEMES = {
     textColor:  '#000000',
     flavorText: '#000000',
     footBtnOn:  '#cacfd3',
-    footBtnOff: '#444444',
+    footBtnOff: '#727272',
   },
 };

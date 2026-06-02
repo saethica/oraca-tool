@@ -456,64 +456,24 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawImageCover(ctx, img, dx, dy, dw, dh) {
+function drawImageContain(ctx, img, dx, dy, dw, dh) {
   const ir = img.width / img.height;
   const dr = dw / dh;
-  let sx, sy, sw, sh;
+  let w, h, x, y;
   if (ir > dr) {
-    sh = img.height; sw = sh * dr;
-    sy = 0;          sx = (img.width - sw) / 2;
+    w = dw; h = dw / ir;
+    x = dx; y = dy + (dh - h) / 2;
   } else {
-    sw = img.width;  sh = sw / dr;
-    sx = 0;          sy = (img.height - sh) / 2;
+    h = dh; w = dh * ir;
+    y = dy; x = dx + (dw - w) / 2;
   }
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.drawImage(img, x, y, w, h);
 }
 
 function truncateName(ctx, name, maxW) {
   let nm = name;
   while (ctx.measureText(nm).width > maxW && nm.length > 1) nm = nm.slice(0, -1);
   return nm.length < name.length ? nm + '…' : nm;
-}
-
-function drawNameBar(ctx, W, nbH, costW, card, costBg) {
-  const grad = ctx.createLinearGradient(0, 0, 0, nbH + 14);
-  grad.addColorStop(0, 'rgba(0,0,0,0.80)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, nbH + 14);
-
-  ctx.fillStyle = costBg;
-  ctx.beginPath();
-  roundRect(ctx, 6, 6, costW - 4, nbH - 12, 6);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 26px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(card.cost, 6 + (costW - 4) / 2, nbH / 2);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold 17px 'Noto Sans JP', sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.fillText(truncateName(ctx, card.name, W - costW - 16), costW + 14, nbH / 2);
-}
-
-
-// SVGパスから抽出した凹アーク付き画像クリップを適用する
-// inset: 上端・右端を内側にずらすピクセル数（0 = カード端ぴったり）
-function clipImageArc(ctx, imgH, arcSX, arcSY, arcRX, arcRY, inset = 0) {
-  const right = CW - inset;
-  ctx.beginPath();
-  ctx.moveTo(inset, inset);
-  ctx.lineTo(right, inset);
-  ctx.lineTo(right, imgH - inset);
-  ctx.lineTo(arcSX, imgH - inset);
-  ctx.lineTo(arcSX, arcSY);
-  ctx.ellipse(arcSX, arcSY - arcRY, arcRX, arcRY, 0, Math.PI / 2, 0, true);
-  ctx.lineTo(right, arcSY - arcRY);
-  ctx.closePath();
 }
 
 // ─── SVGテンプレートキャッシュ ───────────────
@@ -599,12 +559,12 @@ function drawMonsterCard(ctx, card, x, y) {
 
   // 画像（凹アーククリップ）← SVGオーバーレイより先に描画する
   if (card._image && card._image.complete) {
-    drawImageCover(ctx, card._image, 0, 0, W, IMG_H);
+    drawImageContain(ctx, card._image, 0, 0, W, H);
   } else {
     ctx.fillStyle = theme.imgBg;
-    ctx.fillRect(0, 0, W, IMG_H);
+    ctx.fillRect(0, 0, W, H);
   }
-  ctx.restore();
+  ctx.restore();　
 
   // SVGグラデーションオーバーレイ（アーク形状はSVGが担う）
   const svgKey = card.animaFlg ? 'anima' : 'monster';
@@ -614,11 +574,10 @@ function drawMonsterCard(ctx, card, x, y) {
 
   // ヘッダーフェード（テキスト視認性）
   if (theme.hdrFade) {
-    const hdr = ctx.createLinearGradient(0, 0, 0, 58);
-    hdr.addColorStop(0, theme.hdrFade);
-    hdr.addColorStop(1, 'rgba(0,0,0,0)');
+    const hdr = ctx.createLinearGradient(0, 0, 0, 38);
+    hdr.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = hdr;
-    ctx.fillRect(0, 0, W, 58);
+    ctx.fillRect(0, 0, W, 38);
   }
 
   // コスト（左上）
@@ -719,10 +678,10 @@ function drawMagicCard(ctx, card, x, y) {
 
   // 画像（凹アーククリップ）← SVGオーバーレイより先に描画する
   if (card._image && card._image.complete) {
-    drawImageCover(ctx, card._image, 0, 0, W, IMG_H);
+    drawImageContain(ctx, card._image, 0, 0, W, H);
   } else {
     ctx.fillStyle = theme.imgBg;
-    ctx.fillRect(0, 0, W, IMG_H);
+    ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
 
