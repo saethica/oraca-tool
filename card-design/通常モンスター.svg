@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="63mm"
+   height="88mm"
+   viewBox="0 0 63 88"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   sodipodi:docname="通常モンスター.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="2.32"
+     inkscape:cx="157.32759"
+     inkscape:cy="157.97414"
+     inkscape:window-width="1920"
+     inkscape:window-height="1057"
+     inkscape:window-x="1912"
+     inkscape:window-y="-8"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g1" />
+  <defs
+     id="defs1">
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect5"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1"
+       radius="0"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect4"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1 @ F,0,0,1,0,0,0,1"
+       radius="0"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <linearGradient
+       id="swatch4"
+       inkscape:swatch="solid">
+      <stop
+         style="stop-color:#000000;stop-opacity:1;"
+         offset="0"
+         id="stop4" />
+    </linearGradient>
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect43" />
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect42-2-4-2" />
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect42-2-4" />
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect42-2" />
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect42" />
+    <rect
+       x="-541.26984"
+       y="-1430.1587"
+       width="520.63495"
+       height="117.46032"
+       id="rect41" />
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <rect
+       style="fill:#000000;fill-opacity:1;stroke-width:0.264583"
+       id="rect1"
+       width="63"
+       height="88"
+       x="0"
+       y="0"
+       ry="0"
+       inkscape:label="behind" />
+    <path
+       id="path1"
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.0872546"
+       d="M 2.3472232,1 C 1.6218558,1.0000048 1.0338563,1.5516867 1.0339381,2.2321688 V 56.116077 C 0.9769571,64.049707 1.0089531,71.991459 1.0089531,79.927534 1.0089529,81.07563 1.927405,82 3.0681476,82 H 59.940979 C 61.081718,82 62,81.07563 62,79.927534 V 56.440741 c 0,-1.148094 -0.918282,-2.072465 -2.059021,-2.072465 H 6.0330292 V 33.750487 C 6.033004,22.833538 17.219721,13.98359 28.676791,13.983597 h 32.586305 c 0.215388,-3e-6 0.426554,0.05693 0.610009,0.164465 V 2.2321688 C 61.873189,1.5516853 61.285186,1.0000028 60.559817,1 Z"
+       sodipodi:nodetypes="cccsssssscccccccc"
+       inkscape:label="path-main" />
+    <g
+       id="g1"
+       inkscape:label="fb">
+      <rect
+         style="fill:#ffffff;fill-opacity:1;stroke-width:0.0923121"
+         id="rect5"
+         width="19.666"
+         height="4"
+         x="1"
+         y="83"
+         ry="2"
+         rx="0.89711982"
+         inkscape:label="fb1" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#rect5"
+         id="use5"
+         transform="translate(20.666)"
+         inkscape:label="fb2" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#rect5"
+         id="use6"
+         transform="translate(41.332)"
+         inkscape:label="fb3" />
+    </g>
+  </g>
+</svg>

@@ -434,12 +434,18 @@ function updateChips() {
 function wrapText(ctx, text, x, y, maxW, lineH, maxH) {
   if (!text) return;
 
+  const stroke = TEXT_OUTLINE_RATIO > 0;
   let line = '';
   let ly   = y;
 
   for (const ch of text) {
     if (ch === '\n' || ctx.measureText(line + ch).width > maxW) {
-      if (ly + lineH > y + maxH) { ctx.fillText(line + '…', x, ly); return; }
+      if (ly + lineH > y + maxH) {
+        if (stroke) ctx.strokeText(line + '…', x, ly);
+        ctx.fillText(line + '…', x, ly);
+        return;
+      }
+      if (stroke) ctx.strokeText(line, x, ly);
       ctx.fillText(line, x, ly);
       line = ch === '\n' ? '' : ch;
       ly  += lineH;
@@ -448,7 +454,15 @@ function wrapText(ctx, text, x, y, maxW, lineH, maxH) {
     }
   }
 
-  if (line && ly <= y + maxH) ctx.fillText(line, x, ly);
+  if (line && ly <= y + maxH) {
+    if (stroke) ctx.strokeText(line, x, ly);
+    ctx.fillText(line, x, ly);
+  }
+}
+
+function fillTextOutlined(ctx, text, x, y) {
+  if (TEXT_OUTLINE_RATIO > 0) ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
 }
 
 /**
@@ -511,7 +525,9 @@ let _offCanvas = null, _offCtx = null;
 
 function drawSvgWithTexture(ctx, W, H, svgImg) {
   if (!svgImg) return;
+  ctx.globalAlpha = SVG_ALPHA;
   ctx.drawImage(svgImg, 0, 0, W, H);
+  ctx.globalAlpha = 1;
   if (!cardTexture || !cardTexture.complete) return;
 
   if (!_offCanvas) {
@@ -583,6 +599,58 @@ async function loadCardSvgTemplates() {
 // ページ読み込み時にSVGテンプレートをキャッシュ
 loadCardSvgTemplates();
 
+// ─── SVGパーツキャッシュ ─────────────────────────
+const monsterParts = {};
+const animaParts   = {};
+const magicParts   = {};
+
+async function loadSvgParts(file, partsConfig, target) {
+  let svgText;
+  try {
+    svgText = await (await fetch(file)).text();
+  } catch (e) {
+    console.warn(`${file} 読込失敗:`, e);
+    return;
+  }
+  for (const { key, hide } of partsConfig) {
+    const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    for (const id of hide) {
+      const el = doc.getElementById(id);
+      if (el) el.setAttribute('display', 'none');
+    }
+    const blob = new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+    const url  = URL.createObjectURL(blob);
+    await new Promise(resolve => {
+      const img = new Image();
+      img.onload  = () => { target[key] = img; URL.revokeObjectURL(url); resolve(); };
+      img.onerror = () => { console.warn(`${file} ${key} 読込失敗`); URL.revokeObjectURL(url); resolve(); };
+      img.src = url;
+    });
+  }
+}
+
+async function loadAllSvgParts() {
+  await Promise.all([
+    loadSvgParts('card-design/通常モンスター.svg', [
+      { key: 'behind',   hide: ['path1', 'g1']   },
+      { key: 'pathMain', hide: ['rect1', 'g1']   },
+      { key: 'fb',       hide: ['rect1', 'path1'] },
+    ], monsterParts),
+    loadSvgParts('card-design/神獣モンスター.svg', [
+      { key: 'behind',   hide: ['g16', 'g1']  },
+      { key: 'pathMain', hide: ['rect1', 'g1'] },
+      { key: 'fb',       hide: ['rect1', 'g16'] },
+    ], animaParts),
+    loadSvgParts('card-design/魔法.svg', [
+      { key: 'behind',   hide: ['g1']   },
+      { key: 'pathMain', hide: ['rect1'] },
+    ], magicParts),
+  ]);
+  renderSheet();
+}
+
+loadAllSvgParts();
+
 /* =============================================
    6a. モンスターカードの描画
    ============================================= */
@@ -593,108 +661,101 @@ function drawMonsterCard(ctx, card, x, y) {
 
   const theme = card.animaFlg ? CARD_THEMES.anima : CARD_THEMES.monster;
 
+  // SVG座標(mm) × MM = canvasピクセル
   const IMG_H  = Math.round(H * 0.621);
-  const FOOT_Y = Math.round(H * 0.938);
-  const FOOT_H = Math.round(H * 0.047);
   const PAD    = Math.round(W * 0.027);
+  const FOOT_Y = Math.round(83 * MM);
+  const FOOT_H = Math.round(4  * MM);
 
+  const parts = card.animaFlg ? animaParts : monsterParts;
+
+  // ── 1. 背景(behind) + イラスト ─────────────────
   ctx.save();
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  // 背景
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, W, H);
+  if (parts.behind) {
+    ctx.drawImage(parts.behind, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // 画像（凹アーククリップ）← SVGオーバーレイより先に描画する
   if (card._image && card._image.complete) {
     drawImageContain(ctx, card._image, 0, 0, W, H);
-  } else {
-    ctx.fillStyle = theme.imgBg;
-    ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
 
-  const svgKey = card.animaFlg ? 'anima' : 'monster';
-  drawSvgWithTexture(ctx, W, H, cardSvgTemplates[svgKey]);
+  // ── 2. テキストフレーム(path-main) — イラストを透かす ──
+  if (parts.pathMain) {
+    ctx.globalAlpha = SVG_ALPHA;
+    ctx.drawImage(parts.pathMain, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
 
-  // コスト（左上）
-  ctx.fillStyle    = theme.nameText;
-  ctx.font         = `bold 40px 'M PLUS 1p', serif`;
+  // ── 3. テキスト ────────────────────────────────
+  ctx.fillStyle   = TEXT_FILL_COLOR;
+  ctx.strokeStyle = TEXT_STROKE_COLOR;
+  ctx.lineJoin    = 'round';
+
+  ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
+  ctx.font         = `bold ${FONT_SIZE.cost}px 'M PLUS 1p', serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(String(card.cost), PAD + 4, PAD);
+  fillTextOutlined(ctx, String(card.cost), PAD + 4, PAD);
 
-  // カード名（中央）
-  ctx.font      = `bold 20px 'M PLUS 1p', serif`;
+  ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.name}px 'M PLUS 1p', serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(truncateName(ctx, card.name, W - 72), W / 2, PAD + 2);
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), W / 2, PAD + 2);
 
-  // 種族（左）
-  ctx.font      = `bold 12px 'M PLUS 1p', serif`;
-  ctx.textAlign = 'center'; 
-  if (card.race) ctx.fillText(truncateName(ctx, card.race, W - 72), W / 2 , PAD + 32);
+  ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.race}px 'M PLUS 1p', serif`;
+  ctx.textAlign = 'center';
+  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), W / 2, PAD + 32);
 
-  // ATK（右）
-  ctx.font      = `bold 30px 'M PLUS 1p', serif`;
+  ctx.lineWidth = FONT_SIZE.atk * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.atk}px 'M PLUS 1p', serif`;
   ctx.textAlign = 'right';
-  ctx.fillText(String(card.atk), W - PAD - 4, PAD + 32);
+  fillTextOutlined(ctx, String(card.atk), W - PAD - 4, PAD + 32);
 
-  // 効果ラベル
   const contY = IMG_H + 4;
-  ctx.fillStyle    = theme.labelText;
-  ctx.font         = `10px 'M PLUS 1p', sans-serif`;
+  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
+  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('効果', PAD, contY);
+  fillTextOutlined(ctx, '効果', PAD, contY);
 
-  // 効果テキスト
   if (card.effect) {
-    ctx.fillStyle    = theme.textColor;
-    ctx.font         = `12px 'M PLUS 1p', sans-serif`;
+    ctx.lineWidth    = FONT_SIZE.effectText * TEXT_OUTLINE_RATIO;
+    ctx.font         = `${FONT_SIZE.effectText}px 'M PLUS 1p', sans-serif`;
     ctx.textBaseline = 'top';
     const flvRes = card.flavor ? 18 : 0;
     wrapText(ctx, card.effect, PAD + 4, contY + 13, W - (PAD + 4) * 2, 14, FOOT_Y - contY - 16 - flvRes);
   }
 
-  // フレーバーテキスト
   if (card.flavor) {
-    ctx.fillStyle    = theme.flavorText;
-    ctx.font         = `italic 10px 'M PLUS 1p', sans-serif`;
+    ctx.lineWidth    = FONT_SIZE.flavorText * TEXT_OUTLINE_RATIO;
+    ctx.font         = `italic ${FONT_SIZE.flavorText}px 'M PLUS 1p', sans-serif`;
     ctx.textAlign    = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(card.flavor, W / 2, FOOT_Y - 12);
+    fillTextOutlined(ctx, card.flavor, W / 2, FOOT_Y - 12);
   }
 
-  // 枠（最前面）
-  drawCardBorder(ctx, W, H, theme.border, CARD_BORDER_MONSTER);
-
-  // フッターボタン（攻撃方向: 0=左 1=前 2=右）
-  const btnPad = Math.round(W * 0.014);
-  const btnGap = Math.round(W * 0.028);
-  const btnW   = (W - btnPad * 2 - btnGap * 2) / 3;
-  const btnRY  = Math.floor(FOOT_H / 2);
-  const dirs   = card.atkDirs || [];
+  // ── 5. フッターボタン(fb) — SVG座標基準、イラストを透かす ─
+  // fb1: x=1, fb2: x=21.666, fb3: x=42.332 (mm)、w=19.666, h=4, ry=2
+  const fbX = [1, 21.666, 42.332].map(v => Math.round(v * MM));
+  const fbW = Math.round(19.666 * MM);
+  const fbR = Math.round(2 * MM);
+  const dirs = card.atkDirs || [];
+  ctx.fillStyle = 'white';
   for (let i = 0; i < 3; i++) {
-    const bx = btnPad + i * (btnW + btnGap);
-    ctx.fillStyle = dirs[i] ? theme.footBtnOn : theme.footBtnOff;
+    ctx.globalAlpha = dirs[i] ? FOOT_BTN_ON_ALPHA : FOOT_BTN_OFF_ALPHA;
     ctx.beginPath();
-    roundRect(ctx, bx, FOOT_Y, btnW, FOOT_H, btnRY);
+    roundRect(ctx, fbX[i], FOOT_Y, fbW, FOOT_H, fbR);
     ctx.fill();
-
-    if (cardTexture && cardTexture.complete) {
-      ctx.save();
-      ctx.beginPath();
-      roundRect(ctx, bx, FOOT_Y, btnW, FOOT_H, btnRY);
-      ctx.clip();
-      ctx.globalCompositeOperation = TEXTURE_BLEND;
-      ctx.globalAlpha = TEXTURE_ALPHA;
-      ctx.drawImage(cardTexture, 0, 0, W, H);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      ctx.restore();
-    }
   }
+  ctx.globalAlpha = 1;
 
   ctx.restore();
 }
@@ -721,60 +782,66 @@ function drawMagicCard(ctx, card, x, y) {
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  // 背景
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, W, H);
+  if (magicParts.behind) {
+    ctx.drawImage(magicParts.behind, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // 画像（凹アーククリップ）← SVGオーバーレイより先に描画する
   if (card._image && card._image.complete) {
     drawImageContain(ctx, card._image, 0, 0, W, H);
-  } else {
-    ctx.fillStyle = theme.imgBg;
-    ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
 
-  drawSvgWithTexture(ctx, W, H, cardSvgTemplates.magic);
+  if (magicParts.pathMain) {
+    ctx.globalAlpha = SVG_ALPHA;
+    ctx.drawImage(magicParts.pathMain, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle   = TEXT_FILL_COLOR;
+  ctx.strokeStyle = TEXT_STROKE_COLOR;
+  ctx.lineJoin    = 'round';
 
   // コスト（左上）
-  ctx.fillStyle    = theme.nameText;
-  ctx.font         = `bold 40px 'M PLUS 1p', serif`;
+  ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
+  ctx.font         = `bold ${FONT_SIZE.cost}px 'M PLUS 1p', serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(String(card.cost), PAD + 4, PAD);
+  fillTextOutlined(ctx, String(card.cost), PAD + 4, PAD);
 
   // カード名（中央）
-  ctx.font      = `bold 20px 'M PLUS 1p', serif`;
+  ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.name}px 'M PLUS 1p', serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(truncateName(ctx, card.name, W - 72), W / 2 , PAD + 2);
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), W / 2, PAD + 2);
 
   // ボックス1: 魔法効果
-  ctx.fillStyle    = theme.labelText;
-  ctx.font         = `10px 'M PLUS 1p', sans-serif`;
+  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
+  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('魔法効果', PAD + 4, BOX1_Y);
+  fillTextOutlined(ctx, '魔法効果', PAD + 4, BOX1_Y);
   if (card.effect) {
-    ctx.fillStyle    = theme.textColor;
-    ctx.font         = `11px 'M PLUS 1p', sans-serif`;
+    ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
+    ctx.font         = `${FONT_SIZE.magicText}px 'M PLUS 1p', sans-serif`;
     ctx.textBaseline = 'top';
     wrapText(ctx, card.effect, PAD + 4, BOX1_Y + 16, W - (PAD + 4) * 2, 14, BOX1_H - 18);
   }
 
   // ボックス2: 罠効果
-  ctx.fillStyle    = theme.labelText;
-  ctx.font         = `10px 'M PLUS 1p', sans-serif`;
+  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
+  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('罠効果', PAD + 4, BOX2_Y);
+  fillTextOutlined(ctx, '罠効果', PAD + 4, BOX2_Y);
   if (card.effect2) {
-    ctx.fillStyle    = theme.textColor;
-    ctx.font         = `11px 'M PLUS 1p', sans-serif`;
+    ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
+    ctx.font         = `${FONT_SIZE.magicText}px 'M PLUS 1p', sans-serif`;
     ctx.textBaseline = 'top';
     wrapText(ctx, card.effect2, PAD + 4, BOX2_Y + 16, W - (PAD + 4) * 2, 14, BOX2_H - 18);
   }
-
-  drawCardBorder(ctx, W, H, theme.border, CARD_BORDER_MAGIC);
 
   ctx.restore();
 }

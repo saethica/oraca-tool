@@ -5,6 +5,30 @@
 // 管理者メールアドレス（全ユーザーのカードを閲覧・削除可能）
 const ADMIN_EMAILS = ['oraorashare@gmail.com'];
 
+// テキストカラー
+const TEXT_FILL_COLOR    = '#000000';  // 文字色
+const TEXT_STROKE_COLOR  = '#ffffff';  // 縁取り色
+const TEXT_OUTLINE_RATIO = 0.00;     // 縁取り幅 = フォントサイズ × この比率（0=無効）
+
+// フォントサイズ（px）
+const FONT_SIZE = {
+  cost:        35,  // コスト数字
+  name:        25,  // カード名
+  race:        12,  // 種族
+  atk:         30,  // 攻撃力
+  effectLabel: 10,  // 効果ラベル
+  effectText:  12,  // 効果テキスト（モンスター）
+  magicText:   12,  // 効果テキスト（魔法）
+  flavorText:  10,  // フレーバーテキスト
+};
+
+// SVGオーバーレイの不透明度（0.0=完全透明 〜 1.0=完全不透明）
+const SVG_ALPHA = 0.3;
+
+// フッターボタンの不透明度
+const FOOT_BTN_ON_ALPHA  = 0.8;
+const FOOT_BTN_OFF_ALPHA = 0.3;
+
 // テクスチャ合成設定
 const TEXTURE_BLEND = 'screen'; // 'multiply' | 'overlay' | 'screen' など
 const TEXTURE_ALPHA = 0.6;        // 0.0〜1.0
