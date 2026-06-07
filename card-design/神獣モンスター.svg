@@ -25,7 +25,7 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:document-units="mm"
      inkscape:zoom="2.32"
-     inkscape:cx="157.32759"
+     inkscape:cx="157.5431"
      inkscape:cy="157.97414"
      inkscape:window-width="1920"
      inkscape:window-height="1057"
@@ -179,51 +179,62 @@
        ry="0"
        inkscape:label="behind" />
     <g
-       id="g16"
-       inkscape:label="path-main">
-      <path
-         d="M 60.701721,54.513468 H 2.6365324 a 1.602487,1.602487 135 0 0 -1.602487,1.602487 c -0.056981,7.93363 -0.025321,15.875391 -0.025321,23.811466 -2e-7,1.148096 0.9185632,2.072742 2.0593058,2.072742 H 59.941044 c 1.140739,0 2.058789,-0.924646 2.058789,-2.072742 V 56.440999 c 0,-0.877364 -0.53611,-1.624156 -1.298112,-1.927531 z"
-         style="fill:#ffffff;stroke-width:0.0872546"
-         id="path14"
-         inkscape:path-effect="#path-effect15"
-         inkscape:original-d="M 60.701721,54.513468 H 1.0340454 v 1.602487 c -0.056981,7.93363 -0.025321,15.875391 -0.025321,23.811466 -2e-7,1.148096 0.9185632,2.072742 2.0593058,2.072742 H 59.941044 c 1.140739,0 2.058789,-0.924646 2.058789,-2.072742 V 56.440999 c 0,-0.877364 -0.53611,-1.624156 -1.298112,-1.927531 z"
-         inkscape:label="path2" />
-      <path
-         d="m 2.3471436,0.99993896 c -0.7253674,4.8e-6 -1.31318,0.55200084 -1.3130982,1.23248294 V 12.505271 a 1.4080919,1.4080919 45 0 0 1.4080919,1.408092 H 60.465134 a 1.4080919,1.4080919 135 0 0 1.408092,-1.408092 V 2.2324219 C 61.87331,1.5519384 61.28498,0.99994176 60.559611,0.99993896 Z"
-         style="fill:#ffffff;stroke-width:0.0872546"
-         id="path13"
-         inkscape:path-effect="#path-effect16"
-         inkscape:original-d="m 2.3471436,0.99993896 c -0.7253674,4.8e-6 -1.31318,0.55200084 -1.3130982,1.23248294 V 13.913363 c 23.4514396,0 40.5594536,0 60.8391806,0 V 2.2324219 C 61.87331,1.5519384 61.28498,0.99994176 60.559611,0.99993896 Z"
-         sodipodi:nodetypes="ccccccc"
-         inkscape:label="path1" />
-    </g>
-    <g
-       id="g1"
+       id="g1-2"
        inkscape:label="fb">
       <rect
          style="fill:#ffffff;fill-opacity:1;stroke-width:0.0923121"
-         id="rect5"
+         id="rect5-3"
          width="19.666"
          height="4"
          x="1"
          y="83"
          ry="2"
-         rx="0.89711982"
+         rx="0"
          inkscape:label="fb1" />
       <use
          x="0"
          y="0"
-         xlink:href="#rect5"
-         id="use5"
+         xlink:href="#rect5-3"
+         id="use5-2"
          transform="translate(20.666)"
          inkscape:label="fb2" />
       <use
          x="0"
          y="0"
-         xlink:href="#rect5"
-         id="use6"
+         xlink:href="#rect5-3"
+         id="use6-2"
          transform="translate(41.332)"
          inkscape:label="fb3" />
     </g>
+    <g
+       id="g3"
+       inkscape:label="path-main">
+      <path
+         d="m 2.6365316,54.513468 a 1.602487,1.602487 0 0 0 -1.6024862,1.602487 c -0.056981,7.93363 -0.025321,15.875391 -0.025321,23.811466 -2e-7,1.148096 0.9185632,2.072742 2.0593058,2.072742 H 59.941044 c 1.140739,0 2.058789,-0.924646 2.058789,-2.072742 V 56.440999 c 0,-0.877364 -0.53611,-1.624156 -1.298112,-1.927531 z"
+         style="fill:#ffffff;stroke-width:0.0872546"
+         id="path3"
+         inkscape:label="path2" />
+      <path
+         d="M 6.0001506,0.99993896 A 5,5 0 0 1 10.999845,6.0001506 5,5 0 0 1 6.0001506,10.999845 5,5 0 0 1 1.0340454,6.5825439 V 12.50518 a 1.4080919,1.4080919 0 0 0 1.4081828,1.408183 H 42.006738 c -0.0045,-0.05856 -0.0067,-0.118013 -0.0067,-0.177767 v -1.471228 c 0,-1.25434 1.009605,-2.2644616 2.263945,-2.2644616 h 15.471924 c 0.990646,0 1.82873,0.6298316 2.137337,1.5125696 V 2.2324219 C 61.87331,1.5519384 61.28498,0.99994176 60.559611,0.99993896 Z"
+         style="fill:#ffffff;stroke-width:0.0872546"
+         id="path2"
+         inkscape:label="path1" />
+    </g>
+    <circle
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.222127"
+       id="path2-8-9"
+       cx="6"
+       cy="6"
+       inkscape:label="path-cost"
+       r="4.5" />
+    <rect
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.186505"
+       id="rect2-2-2"
+       width="19"
+       height="5"
+       x="42.5"
+       y="10.5"
+       ry="1.8867925"
+       inkscape:label="path-power" />
   </g>
 </svg>

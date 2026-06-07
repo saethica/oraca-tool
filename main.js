@@ -126,7 +126,7 @@ function renderForm() {
         </div>
 
         <div class="field">
-          <label>種族</label>
+          <label>テーマ</label>
           <input type="text" id="f-race" placeholder="例: ドラゴン族">
         </div>
 
@@ -161,7 +161,7 @@ function renderForm() {
 
         <div class="field-row" style="grid-template-columns:120px 1fr;align-items:start">
           <div class="field">
-            <label>攻撃力</label>
+            <label>パワー</label>
             <input type="number" id="f-atk" value="1500" min="0" max="9999">
           </div>
           <div class="field">
@@ -194,6 +194,11 @@ function renderForm() {
           <label>イラスト</label>
           <input type="file" id="f-image" accept="image/*" onchange="previewImage(this)">
           <img id="f-image-preview" class="image-preview">
+        </div>
+
+        <div class="field">
+          <label>テーマ</label>
+          <input type="text" id="f-race" placeholder="例: 呪術">
         </div>
 
         <div class="field" style="max-width:80px">
@@ -275,6 +280,7 @@ function addCard() {
       ];
       card.animaFlg = animaFlg;
     } else {
+      card.race    = document.getElementById('f-race')?.value.trim()   || '';
       card.effect2 = document.getElementById('f-effect2')?.value.trim() || '';
     }
   };
@@ -362,6 +368,7 @@ function editCard(index) {
     document.getElementById('f-dir-r').checked  = card.atkDirs?.[2] ?? false;
     document.getElementById('f-anima').checked  = card.animaFlg ?? false;
   } else {
+    document.getElementById('f-race').value    = card.race    || '';
     document.getElementById('f-effect2').value = card.effect2 || '';
   }
 
@@ -523,6 +530,86 @@ async function loadCardTexture() {
 // オフスクリーンcanvasをキャッシュ（描画ごとのDOM生成を避ける）
 let _offCanvas = null, _offCtx = null;
 
+// SVG要素 (<path>/<rect>/<circle>) を Path2D に変換する
+function svgElToPath2D(el) {
+  if (el.localName === 'path') {
+    const d = el.getAttribute('d');
+    return d ? new Path2D(d) : null;
+  }
+  if (el.localName === 'rect') {
+    const x = parseFloat(el.getAttribute('x'))      || 0;
+    const y = parseFloat(el.getAttribute('y'))      || 0;
+    const w = parseFloat(el.getAttribute('width'))  || 0;
+    const h = parseFloat(el.getAttribute('height')) || 0;
+    const r = Math.min(
+      parseFloat(el.getAttribute('ry') || el.getAttribute('rx') || 0),
+      w / 2, h / 2
+    );
+    const p = new Path2D();
+    if (r > 0) {
+      p.moveTo(x + r, y);   p.lineTo(x + w - r, y);
+      p.arcTo(x + w, y,     x + w, y + r,     r);
+      p.lineTo(x + w, y + h - r);
+      p.arcTo(x + w, y + h, x + w - r, y + h, r);
+      p.lineTo(x + r, y + h);
+      p.arcTo(x,     y + h, x,     y + h - r, r);
+      p.lineTo(x,     y + r);
+      p.arcTo(x,     y,     x + r, y,          r);
+      p.closePath();
+    } else {
+      p.rect(x, y, w, h);
+    }
+    return p;
+  }
+  if (el.localName === 'circle') {
+    const cx = parseFloat(el.getAttribute('cx')) || 0;
+    const cy = parseFloat(el.getAttribute('cy')) || 0;
+    const r  = parseFloat(el.getAttribute('r'))  || 0;
+    const p  = new Path2D();
+    p.arc(cx, cy, r, 0, Math.PI * 2);
+    return p;
+  }
+  return null;
+}
+
+// SVG transform="translate(...)" を DOMMatrix に変換
+function parseSvgTranslate(transform) {
+  const m = new DOMMatrix();
+  const match = /translate\(\s*([\d.eE+-]+)(?:[,\s]\s*([\d.eE+-]+))?\s*\)/.exec(transform || '');
+  if (match) m.translateSelf(parseFloat(match[1]), parseFloat(match[2] || '0'));
+  return m;
+}
+
+// SVG要素ツリーから Path2D を再帰的に収集する（<use> のコピーも展開）
+function extractSvgPaths(el) {
+  const result = [];
+  const p = svgElToPath2D(el);
+  if (p) { result.push(p); return result; }
+
+  if (el.localName === 'use') {
+    // xlink:href は XML 名前空間付きで取得する（getAttributeNS が確実）
+    const href = el.getAttributeNS('http://www.w3.org/1999/xlink', 'href')
+               || el.getAttribute('xlink:href')
+               || el.getAttribute('href')
+               || '';
+    const refEl = href.startsWith('#') ? el.ownerDocument.getElementById(href.slice(1)) : null;
+    if (refEl) {
+      const base = svgElToPath2D(refEl);
+      if (base) {
+        const p2 = new Path2D();
+        const m  = parseSvgTranslate(el.getAttribute('transform'));
+        // DOMMatrix をそのまま渡すと一部環境で失敗するため plain object に変換
+        p2.addPath(base, { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f });
+        result.push(p2);
+      }
+    }
+    return result;
+  }
+
+  for (const child of el.children) result.push(...extractSvgPaths(child));
+  return result;
+}
+
 function drawSvgWithTexture(ctx, W, H, svgImg) {
   if (!svgImg) return;
   ctx.globalAlpha = SVG_ALPHA;
@@ -612,7 +699,7 @@ async function loadSvgParts(file, partsConfig, target) {
     console.warn(`${file} 読込失敗:`, e);
     return;
   }
-  for (const { key, hide } of partsConfig) {
+  for (const { key, hide, pathIds } of partsConfig) {
     const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
     for (const id of hide) {
       const el = doc.getElementById(id);
@@ -626,24 +713,32 @@ async function loadSvgParts(file, partsConfig, target) {
       img.onerror = () => { console.warn(`${file} ${key} 読込失敗`); URL.revokeObjectURL(url); resolve(); };
       img.src = url;
     });
+    // Path2D 抽出（pathIds が指定されている場合）
+    if (pathIds) {
+      const pDoc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+      target[`${key}Paths`] = pathIds.flatMap(id => {
+        const el = pDoc.getElementById(id);
+        return el ? extractSvgPaths(el) : [];
+      });
+    }
   }
 }
 
 async function loadAllSvgParts() {
   await Promise.all([
     loadSvgParts('card-design/通常モンスター.svg', [
-      { key: 'behind',   hide: ['path1', 'g1']   },
-      { key: 'pathMain', hide: ['rect1', 'g1']   },
-      { key: 'fb',       hide: ['rect1', 'path1'] },
+      { key: 'behind',   hide: ['path3', 'g1', 'path2-8', 'rect2-2'] },
+      { key: 'pathMain', hide: ['rect1', 'g1'],                        pathIds: ['path3', 'path2-8', 'rect2-2'] },
+      { key: 'fb',       hide: ['rect1', 'path3', 'path2-8', 'rect2-2'], pathIds: ['g1'] },
     ], monsterParts),
     loadSvgParts('card-design/神獣モンスター.svg', [
-      { key: 'behind',   hide: ['g16', 'g1']  },
-      { key: 'pathMain', hide: ['rect1', 'g1'] },
-      { key: 'fb',       hide: ['rect1', 'g16'] },
+      { key: 'behind',   hide: ['g3', 'g1-2', 'path2-8-9', 'rect2-2-2'] },
+      { key: 'pathMain', hide: ['rect1', 'g1-2'],                          pathIds: ['g3', 'path2-8-9', 'rect2-2-2'] },
+      { key: 'fb',       hide: ['rect1', 'g3', 'path2-8-9', 'rect2-2-2'],  pathIds: ['g1-2'] },
     ], animaParts),
     loadSvgParts('card-design/魔法.svg', [
-      { key: 'behind',   hide: ['g1']   },
-      { key: 'pathMain', hide: ['rect1'] },
+      { key: 'behind',   hide: ['g3', 'path2-8-9-3'] },
+      { key: 'pathMain', hide: ['rect1'],               pathIds: ['g3', 'path2-8-9-3'] },
     ], magicParts),
   ]);
   renderSheet();
@@ -660,37 +755,42 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.translate(x, y);
 
   const theme = card.animaFlg ? CARD_THEMES.anima : CARD_THEMES.monster;
-
-  // SVG座標(mm) × MM = canvasピクセル
-  const IMG_H  = Math.round(H * 0.621);
-  const PAD    = Math.round(W * 0.027);
-  const FOOT_Y = Math.round(83 * MM);
-  const FOOT_H = Math.round(4  * MM);
-
   const parts = card.animaFlg ? animaParts : monsterParts;
+  const tp    = TEXT_POS.monster;
+  const px    = v => Math.round(v * MM);
 
   // ── 1. 背景(behind) + イラスト ─────────────────
   ctx.save();
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  if (parts.behind) {
-    ctx.drawImage(parts.behind, 0, 0, W, H);
-  } else {
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, W, H);
-  }
+  ctx.fillStyle = '#a07c7a';
+  ctx.fillRect(0, 0, W, H);
 
   if (card._image && card._image.complete) {
     drawImageContain(ctx, card._image, 0, 0, W, H);
   }
   ctx.restore();
 
-  // ── 2. テキストフレーム(path-main) — イラストを透かす ──
-  if (parts.pathMain) {
+  // ── 2. テキストフレーム(path-main) — ボタンと同じ stroke→fill ──
+  if (parts.pathMainPaths?.length) {
+    ctx.save();
+    ctx.scale(MM, MM);
+    ctx.globalAlpha = SVG_ALPHA;
+    ctx.fillStyle   = 'white';
+    ctx.strokeStyle = SVG_SHAPE_STROKE_COLOR;
+    ctx.lineWidth   = SVG_SHAPE_STROKE_WIDTH;
+    ctx.lineJoin    = 'round';
+    for (const p of parts.pathMainPaths) {
+      if (SVG_SHAPE_STROKE_WIDTH > 0) ctx.stroke(p);
+      ctx.fill(p);
+    }
+    ctx.restore();
+  } else if (parts.pathMain) {
+    ctx.save();
     ctx.globalAlpha = SVG_ALPHA;
     ctx.drawImage(parts.pathMain, 0, 0, W, H);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   // ── 3. テキスト ────────────────────────────────
@@ -699,63 +799,74 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.lineJoin    = 'round';
 
   ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
-  ctx.font         = `bold ${FONT_SIZE.cost}px 'M PLUS 1p', serif`;
+  ctx.font         = `bold ${FONT_SIZE.cost}px '${FONT_FAMILY}', serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, String(card.cost), PAD + 4, PAD);
+  fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 
   ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.name}px 'M PLUS 1p', serif`;
+  ctx.font      = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), W / 2, PAD + 2);
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
 
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.race}px 'M PLUS 1p', serif`;
+  ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), W / 2, PAD + 32);
+  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), px(tp.race.x), px(tp.race.y));
 
   ctx.lineWidth = FONT_SIZE.atk * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.atk}px 'M PLUS 1p', serif`;
+  ctx.font      = `bold ${FONT_SIZE.atk}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'right';
-  fillTextOutlined(ctx, String(card.atk), W - PAD - 4, PAD + 32);
+  fillTextOutlined(ctx, String(card.atk), px(tp.atk.x), px(tp.atk.y));
 
-  const contY = IMG_H + 4;
   ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
+  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '効果', PAD, contY);
+  fillTextOutlined(ctx, '効果', px(tp.effectLabel.x), px(tp.effectLabel.y));
 
   if (card.effect) {
     ctx.lineWidth    = FONT_SIZE.effectText * TEXT_OUTLINE_RATIO;
-    ctx.font         = `${FONT_SIZE.effectText}px 'M PLUS 1p', sans-serif`;
+    ctx.font         = `${FONT_SIZE.effectText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textBaseline = 'top';
-    const flvRes = card.flavor ? 18 : 0;
-    wrapText(ctx, card.effect, PAD + 4, contY + 13, W - (PAD + 4) * 2, 14, FOOT_Y - contY - 16 - flvRes);
+    const flvRes = card.flavor ? Math.round(tp.effectText.lineH * MM * 3) : 0;
+    wrapText(ctx, card.effect,
+      px(tp.effectText.x), px(tp.effectText.y),
+      px(tp.effectText.maxW), px(tp.effectText.lineH),
+      px(tp.flavorText.y) - px(tp.effectText.y) - flvRes
+    );
   }
 
   if (card.flavor) {
     ctx.lineWidth    = FONT_SIZE.flavorText * TEXT_OUTLINE_RATIO;
-    ctx.font         = `italic ${FONT_SIZE.flavorText}px 'M PLUS 1p', sans-serif`;
+    ctx.font         = `italic ${FONT_SIZE.flavorText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textAlign    = 'center';
-    ctx.textBaseline = 'bottom';
-    fillTextOutlined(ctx, card.flavor, W / 2, FOOT_Y - 12);
+    ctx.textBaseline = 'top';
+    wrapText(ctx, card.flavor,
+      px(tp.flavorText.x),
+      px(tp.flavorText.y) - px(tp.flavorText.maxH),
+      px(tp.flavorText.maxW), px(tp.flavorText.lineH),
+      px(tp.flavorText.maxH)
+    );
   }
 
-  // ── 5. フッターボタン(fb) — SVG座標基準、イラストを透かす ─
-  // fb1: x=1, fb2: x=21.666, fb3: x=42.332 (mm)、w=19.666, h=4, ry=2
-  const fbX = [1, 21.666, 42.332].map(v => Math.round(v * MM));
-  const fbW = Math.round(19.666 * MM);
-  const fbR = Math.round(2 * MM);
+  // ── 5. フッターボタン(fb) — SVGから取得した Path2D で描画 ──
   const dirs = card.atkDirs || [];
-  ctx.fillStyle = 'white';
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = dirs[i] ? FOOT_BTN_ON_ALPHA : FOOT_BTN_OFF_ALPHA;
-    ctx.beginPath();
-    roundRect(ctx, fbX[i], FOOT_Y, fbW, FOOT_H, fbR);
-    ctx.fill();
+  if (parts.fbPaths?.length) {
+    ctx.save();
+    ctx.scale(MM, MM);
+    ctx.fillStyle   = 'white';
+    ctx.strokeStyle = SVG_SHAPE_STROKE_COLOR;
+    ctx.lineWidth   = SVG_SHAPE_STROKE_WIDTH;
+    ctx.lineJoin    = 'round';
+    for (let i = 0; i < parts.fbPaths.length; i++) {
+      ctx.globalAlpha = dirs[i] ? FOOT_BTN_ON_ALPHA : FOOT_BTN_OFF_ALPHA;
+      if (SVG_SHAPE_STROKE_WIDTH > 0) ctx.stroke(parts.fbPaths[i]);
+      ctx.fill(parts.fbPaths[i]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 
   ctx.restore();
 }
@@ -770,34 +881,39 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.translate(x, y);
 
   const theme = CARD_THEMES.magic;
-
-  const IMG_H  = Math.round(H * 0.522);
-  const BOX1_Y = Math.round(H * 0.522);
-  const BOX1_H = Math.round(H * 0.200);
-  const BOX2_Y = Math.round(H * 0.770);
-  const BOX2_H = Math.round(H * 0.200);
-  const PAD    = Math.round(W * 0.027);
+  const tp    = TEXT_POS.magic;
+  const px    = v => Math.round(v * MM);
 
   ctx.save();
   roundRect(ctx, 0, 0, W, H, 12);
   ctx.clip();
 
-  if (magicParts.behind) {
-    ctx.drawImage(magicParts.behind, 0, 0, W, H);
-  } else {
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, W, H);
-  }
+  ctx.fillStyle = '#869d9e';
+  ctx.fillRect(0, 0, W, H);
 
   if (card._image && card._image.complete) {
     drawImageContain(ctx, card._image, 0, 0, W, H);
   }
   ctx.restore();
 
-  if (magicParts.pathMain) {
+  if (magicParts.pathMainPaths?.length) {
+    ctx.save();
+    ctx.scale(MM, MM);
+    ctx.globalAlpha = SVG_ALPHA;
+    ctx.fillStyle   = 'white';
+    ctx.strokeStyle = SVG_SHAPE_STROKE_COLOR;
+    ctx.lineWidth   = SVG_SHAPE_STROKE_WIDTH;
+    ctx.lineJoin    = 'round';
+    for (const p of magicParts.pathMainPaths) {
+      if (SVG_SHAPE_STROKE_WIDTH > 0) ctx.stroke(p);
+      ctx.fill(p);
+    }
+    ctx.restore();
+  } else if (magicParts.pathMain) {
+    ctx.save();
     ctx.globalAlpha = SVG_ALPHA;
     ctx.drawImage(magicParts.pathMain, 0, 0, W, H);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   ctx.fillStyle   = TEXT_FILL_COLOR;
@@ -806,41 +922,55 @@ function drawMagicCard(ctx, card, x, y) {
 
   // コスト（左上）
   ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
-  ctx.font         = `bold ${FONT_SIZE.cost}px 'M PLUS 1p', serif`;
+  ctx.font         = `bold ${FONT_SIZE.cost}px '${FONT_FAMILY}', serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, String(card.cost), PAD + 4, PAD);
+  fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 
   // カード名（中央）
   ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.name}px 'M PLUS 1p', serif`;
+  ctx.font      = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), W / 2, PAD + 2);
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
+
+  // テーマ（中央）
+  ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
+  ctx.textAlign = 'center';
+  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), px(tp.race.x), px(tp.race.y));
 
   // ボックス1: 魔法効果
   ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
+  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '魔法効果', PAD + 4, BOX1_Y);
+  fillTextOutlined(ctx, '魔法効果', px(tp.effect1Label.x), px(tp.effect1Label.y));
   if (card.effect) {
     ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
-    ctx.font         = `${FONT_SIZE.magicText}px 'M PLUS 1p', sans-serif`;
+    ctx.font         = `${FONT_SIZE.magicText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect, PAD + 4, BOX1_Y + 16, W - (PAD + 4) * 2, 14, BOX1_H - 18);
+    wrapText(ctx, card.effect,
+      px(tp.effect1Text.x), px(tp.effect1Text.y),
+      px(tp.effect1Text.maxW), px(tp.effect1Text.lineH),
+      px(tp.effect1Text.maxH)
+    );
   }
 
   // ボックス2: 罠効果
   ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px 'M PLUS 1p', sans-serif`;
+  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '罠効果', PAD + 4, BOX2_Y);
+  fillTextOutlined(ctx, '罠効果', px(tp.effect2Label.x), px(tp.effect2Label.y));
   if (card.effect2) {
     ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
-    ctx.font         = `${FONT_SIZE.magicText}px 'M PLUS 1p', sans-serif`;
+    ctx.font         = `${FONT_SIZE.magicText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect2, PAD + 4, BOX2_Y + 16, W - (PAD + 4) * 2, 14, BOX2_H - 18);
+    wrapText(ctx, card.effect2,
+      px(tp.effect2Text.x), px(tp.effect2Text.y),
+      px(tp.effect2Text.maxW), px(tp.effect2Text.lineH),
+      px(tp.effect2Text.maxH)
+    );
   }
 
   ctx.restore();

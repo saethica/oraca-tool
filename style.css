@@ -434,6 +434,29 @@ input[type="file"] {
   margin-top: 2px;
 }
 
+.atk-dir-group {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.atk-dir-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.atk-dir-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
 /* =============================================
    認証オーバーレイ
    ============================================= */

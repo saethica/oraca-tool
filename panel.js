@@ -61,12 +61,17 @@ function sortDBBy(col) {
 function getSortedDBCards() {
   const { col, dir } = panelSort;
   return [...dbCards].sort((a, b) => {
-    let va = a[col], vb = b[col];
-    if (va == null) va = col === 'created_at' ? '' : -Infinity;
-    if (vb == null) vb = col === 'created_at' ? '' : -Infinity;
-    if (va < vb) return dir === 'asc' ? -1 : 1;
-    if (va > vb) return dir === 'asc' ?  1 : -1;
-    return 0;
+    let va = a[col] ?? null, vb = b[col] ?? null;
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    let cmp;
+    if (typeof va === 'string' && typeof vb === 'string') {
+      cmp = va.localeCompare(vb, 'ja');
+    } else {
+      cmp = va < vb ? -1 : va > vb ? 1 : 0;
+    }
+    return dir === 'asc' ? cmp : -cmp;
   });
 }
 
@@ -104,8 +109,8 @@ function renderDBPanel() {
     { key: 'class',      label: '種別',   width: '44px'  },
     { key: 'name',       label: 'カード名'               },
     { key: 'cost',       label: 'コスト', width: '52px'  },
-    { key: 'race',       label: '種族',   width: '72px'  },
-    { key: 'atk',        label: 'ATK',    width: '52px'  },
+    { key: 'race',       label: 'テーマ', width: '72px'  },
+    { key: 'atk',        label: 'パワー', width: '52px'  },
     { key: 'atk_front',  label: '攻撃方向', width: '68px', noSort: true },
     { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
     { key: 'created_at', label: '登録日', width: '68px'  },
@@ -122,7 +127,7 @@ function renderDBPanel() {
         <th class="db-th${c.noSort ? '' : ' sortable'}"
             ${c.width ? `style="width:${c.width}"` : ''}
             ${c.noSort ? '' : `onclick="sortDBBy('${c.key}')"`}>
-          ${c.label}${sortIndicator(c.key)}
+          ${c.label}${c.noSort ? '' : sortIndicator(c.key)}
         </th>`).join('')}
       <th class="db-th">操作</th>
     </tr>`;

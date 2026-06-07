@@ -8,7 +8,7 @@
    version="1.1"
    id="svg1"
    inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
-   sodipodi:docname="通常モンスター.svg"
+   sodipodi:docname="通常モンスター - コピー.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -25,14 +25,14 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:document-units="mm"
      inkscape:zoom="2.32"
-     inkscape:cx="157.32759"
+     inkscape:cx="157.5431"
      inkscape:cy="157.97414"
      inkscape:window-width="1920"
      inkscape:window-height="1057"
      inkscape:window-x="1912"
      inkscape:window-y="-8"
      inkscape:window-maximized="1"
-     inkscape:current-layer="g1" />
+     inkscape:current-layer="layer1" />
   <defs
      id="defs1">
     <inkscape:path-effect
@@ -128,11 +128,9 @@
        ry="0"
        inkscape:label="behind" />
     <path
-       id="path1"
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.0872546"
-       d="M 2.3472232,1 C 1.6218558,1.0000048 1.0338563,1.5516867 1.0339381,2.2321688 V 56.116077 C 0.9769571,64.049707 1.0089531,71.991459 1.0089531,79.927534 1.0089529,81.07563 1.927405,82 3.0681476,82 H 59.940979 C 61.081718,82 62,81.07563 62,79.927534 V 56.440741 c 0,-1.148094 -0.918282,-2.072465 -2.059021,-2.072465 H 6.0330292 V 33.750487 C 6.033004,22.833538 17.219721,13.98359 28.676791,13.983597 h 32.586305 c 0.215388,-3e-6 0.426554,0.05693 0.610009,0.164465 V 2.2321688 C 61.873189,1.5516853 61.285186,1.0000028 60.559817,1 Z"
-       sodipodi:nodetypes="cccsssssscccccccc"
-       inkscape:label="path-main" />
+       d="M 6.0001506,0.99993896 A 5,5 0 0 1 10.999845,6.0001506 5,5 0 0 1 6.0001506,10.999845 5,5 0 0 1 1.0340454,6.5815104 V 56.115955 c -0.056981,7.93363 -0.025321,15.875391 -0.025321,23.811466 -2e-7,1.148096 0.9185632,2.072742 2.0593058,2.072742 H 59.941044 c 1.140739,0 2.058789,-0.924646 2.058789,-2.072742 V 56.440999 c 0,-1.148094 -0.91805,-2.072741 -2.058789,-2.072741 H 6.0332235 V 33.750395 C 6.0331983,22.833446 17.219733,13.983636 28.676803,13.983643 h 13.336653 c -0.0088,-0.08134 -0.01344,-0.164299 -0.01344,-0.248047 v -1.471228 c 0,-1.25434 1.009605,-2.2644616 2.263945,-2.2644616 h 15.471924 c 0.990517,0 1.828632,0.6300136 2.137337,1.5125696 V 2.2324219 C 61.87331,1.5519384 61.28498,0.99994176 60.559611,0.99993896 Z"
+       style="fill:#ffffff;stroke-width:0.0872546"
+       id="path3" />
     <g
        id="g1"
        inkscape:label="fb">
@@ -144,7 +142,7 @@
          x="1"
          y="83"
          ry="2"
-         rx="0.89711982"
+         rx="0"
          inkscape:label="fb1" />
       <use
          x="0"
@@ -161,5 +159,19 @@
          transform="translate(41.332)"
          inkscape:label="fb3" />
     </g>
+    <circle
+       style="fill:#ffffff;stroke-width:0.222127;fill-opacity:1"
+       id="path2-8"
+       cx="6"
+       cy="6"
+       r="4.5" />
+    <rect
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.186505"
+       id="rect2-2"
+       width="19"
+       height="5"
+       x="42.5"
+       y="10.5"
+       ry="1.8867925" />
   </g>
 </svg>
