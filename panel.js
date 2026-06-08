@@ -180,6 +180,7 @@ function renderDBPanel() {
               <option value="3">3枚</option>
             </select>
             <button class="btn-db-copy"   onclick="copyCardToSheet('${card.id}')">追加</button>
+            <button class="btn-deck-add"  onclick="openAddToDeckDialog('${card.id}', parseInt(document.getElementById('copies-${card.id}').value)||1)">デッキへ</button>
             <button class="btn-db-delete" onclick="deleteCardFromDB('${card.id}')">削除</button>
           </div>
         </td>

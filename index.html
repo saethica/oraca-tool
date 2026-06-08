@@ -80,6 +80,7 @@
           <div class="preview-btn-group">
             <button class="btn-save-all"  id="btn-save-all"  onclick="saveAllCards()">DBに保存</button>
             <button class="btn-db-browse" id="btn-db-browse" onclick="openDBPanel()">DB参照</button>
+            <button class="btn-deck"      id="btn-deck"      onclick="openDeckPanel()">デッキ</button>
           </div>
         </div>
 
@@ -135,11 +136,77 @@
     </div>
   </div>
 
+  <!-- デッキパネル -->
+  <div id="deck-panel" class="deck-panel-overlay" style="display:none"
+       onclick="handleDeckPanelOverlayClick(event)">
+    <div class="deck-panel">
+      <div class="db-panel-header">
+        <span class="db-panel-title">デッキ一覧</span>
+        <button class="db-panel-close" onclick="closeDeckPanel()">✕</button>
+      </div>
+      <div class="deck-panel-filter">
+        <select id="deck-selector" class="deck-selector" onchange="onDeckSelectorChange()">
+          <option value="">（デッキなし）</option>
+        </select>
+        <div class="deck-filter-divider"></div>
+        <input type="text" id="deck-filter-name" class="db-filter-input"
+               placeholder="カード名で検索..." oninput="applyDeckFilter()">
+        <div class="deck-filter-type-group">
+          <button class="deck-filter-btn db-filter-btn active" data-type="all"
+                  onclick="setDeckTypeFilter('all',this)">全て</button>
+          <button class="deck-filter-btn db-filter-btn" data-type="monster"
+                  onclick="setDeckTypeFilter('monster',this)">モンスター</button>
+          <button class="deck-filter-btn db-filter-btn" data-type="magic"
+                  onclick="setDeckTypeFilter('magic',this)">魔法</button>
+        </div>
+      </div>
+      <div class="deck-panel-content">
+        <div id="deck-panel-body" class="deck-panel-body"></div>
+        <div class="db-panel-preview">
+          <canvas id="deck-preview-canvas" style="display:none;border-radius:4px;box-shadow:0 6px 28px rgba(0,0,0,0.25);max-width:100%;height:auto;"></canvas>
+          <p class="db-preview-hint" id="deck-preview-hint">カードにカーソルを合わせるとプレビューが表示されます</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- デッキ追加ダイアログ -->
+  <div id="deck-dialog" class="deck-dialog-overlay" style="display:none"
+       onclick="handleDeckDialogOverlayClick(event)">
+    <div class="deck-dialog">
+      <div class="db-panel-header">
+        <span class="db-panel-title">デッキへ追加</span>
+        <button class="db-panel-close" onclick="closeDeckDialog()">✕</button>
+      </div>
+      <div class="deck-dialog-body">
+        <div class="deck-dialog-section">
+          <label class="deck-dialog-label">既存のデッキに追加</label>
+          <select id="deck-select" class="deck-select">
+            <option value="">-- デッキを選択 --</option>
+          </select>
+        </div>
+        <div class="deck-dialog-or">または</div>
+        <div class="deck-dialog-section">
+          <label class="deck-dialog-label">新しいデッキを作成</label>
+          <input type="text" id="deck-new-name" class="deck-new-name"
+                 placeholder="デッキ名を入力"
+                 onkeydown="if(event.key==='Enter')submitAddToDeck()">
+        </div>
+        <div class="deck-dialog-footer">
+          <span id="deck-dialog-copies" class="deck-dialog-copies">1枚を追加</span>
+          <button class="btn-add" onclick="submitAddToDeck()">追加</button>
+          <button class="btn-clear" onclick="closeDeckDialog()">キャンセル</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="auth.js"></script>
   <script src="db.js"></script>
   <script src="panel.js"></script>
+  <script src="deck.js"></script>
   <script src="main.js"></script>
 
 </body>

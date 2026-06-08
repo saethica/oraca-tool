@@ -804,10 +804,12 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.textBaseline = 'top';
   fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 
-  ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
-  ctx.textAlign = 'center';
+  ctx.lineWidth     = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
+  ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
+  ctx.textAlign     = 'center';
+  ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
   fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
+  ctx.letterSpacing = '0px';
 
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
@@ -928,10 +930,12 @@ function drawMagicCard(ctx, card, x, y) {
   fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 
   // カード名（中央）
-  ctx.lineWidth = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
-  ctx.textAlign = 'center';
+  ctx.lineWidth     = FONT_SIZE.name * TEXT_OUTLINE_RATIO;
+  ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
+  ctx.textAlign     = 'center';
+  ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
   fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
+  ctx.letterSpacing = '0px';
 
   // テーマ（中央）
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;

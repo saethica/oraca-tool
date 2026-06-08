@@ -51,10 +51,13 @@ const TEXT_POS = {
   },
 };
 
+// カード名の字間（px、負の値で詰める）
+const NAME_LETTER_SPACING = -1.5;
+
 // フォントサイズ（px）
 const FONT_SIZE = {
   cost:        35,  // コスト数字
-  name:        25,  // カード名
+  name:        22,  // カード名
   race:        12,  // テーマ
   atk:         28,  // パワー
   effectLabel: 10,  // 効果ラベル
