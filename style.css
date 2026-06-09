@@ -715,7 +715,7 @@ input[type="file"] {
 }
 
 .db-panel-preview {
-  width: 320px;
+  width: var(--preview-width, 360px);
   flex-shrink: 0;
   border-left: 1px solid var(--border);
   background: #e8e4dc;

@@ -54,6 +54,10 @@ const TEXT_POS = {
 // カード名の字間（px、負の値で詰める）
 const NAME_LETTER_SPACING = -1.5;
 
+// DBパネル・デッキパネルのプレビュー幅（px）
+const PREVIEW_WIDTH = 500;
+document.documentElement.style.setProperty('--preview-width', `${PREVIEW_WIDTH + 40}px`);
+
 // フォントサイズ（px）
 const FONT_SIZE = {
   cost:        35,  // コスト数字

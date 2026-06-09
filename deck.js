@@ -280,7 +280,7 @@ function onDeckRowHover(cardId, imagePath) {
   const canvas = document.getElementById('deck-preview-canvas');
   if (!canvas) return;
 
-  const PREV_W = 280;
+  const PREV_W = PREVIEW_WIDTH;
   const PREV_H = Math.round(PREV_W * CH / CW);
   canvas.width  = PREV_W;
   canvas.height = PREV_H;

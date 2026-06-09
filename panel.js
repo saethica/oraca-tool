@@ -232,7 +232,7 @@ async function renderPreview(dbCardId) {
   const dbCard = dbCards.find(c => c.id === dbCardId);
   if (!dbCard) return;
 
-  const PREV_W = 280;
+  const PREV_W = PREVIEW_WIDTH;
   const PREV_H = Math.round(PREV_W * CH / CW);
   canvas.width  = PREV_W;
   canvas.height = PREV_H;
