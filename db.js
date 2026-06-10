@@ -2,8 +2,7 @@
    Supabase DB / Storage 操作モジュール
    ============================================= */
 
-const BUCKET = 'card_images';
-const TABLE  = 'r_card';
+// BUCKET / TABLE は config.js で定義
 
 // ─── カードサイズにリサイズして JPEG 変換 ────
 function compressToJpeg(dataURL) {

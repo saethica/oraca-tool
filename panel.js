@@ -186,6 +186,58 @@ function renderDBPanel() {
         </td>
       </tr>`;
   }).join('');
+
+  // 列幅リサイズを適用
+  const table = document.getElementById('db-list-head')?.closest('table');
+  makeTableResizable(table, 'oraka-col-widths-db');
+}
+
+// ─── 列幅リサイズ（DB・デッキパネル共通） ─────
+function makeTableResizable(tableEl, storageKey) {
+  if (!tableEl) return;
+  const headers = Array.from(tableEl.querySelectorAll('thead th'));
+  if (headers.length === 0) return;
+
+  // 保存済み幅を復元 or 現在の幅を確定
+  const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  tableEl.style.tableLayout = 'fixed';
+
+  headers.forEach((th, i) => {
+    const w = saved?.[i] ?? th.offsetWidth;
+    if (w > 0) th.style.width = w + 'px';
+
+    // 既存ハンドルを除去して再追加
+    th.querySelector('.col-resize-handle')?.remove();
+    const handle = document.createElement('div');
+    handle.className = 'col-resize-handle';
+    th.appendChild(handle);
+
+    let startX, startW;
+    handle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      startX = e.pageX;
+      startW = th.offsetWidth;
+      handle.classList.add('dragging');
+      document.body.style.cursor    = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const onMove = e => {
+        th.style.width = Math.max(36, startW + e.pageX - startX) + 'px';
+      };
+      const onUp = () => {
+        handle.classList.remove('dragging');
+        document.body.style.cursor    = '';
+        document.body.style.userSelect = '';
+        localStorage.setItem(storageKey,
+          JSON.stringify(headers.map(h => h.offsetWidth)));
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+  });
 }
 
 // ─── ソートインジケーター ─────────────────────

@@ -18,10 +18,8 @@
    1. 定数定義
    ============================================= */
 
-// 基準DPI（プレビュー表示用）
-// 150dpiでA4・カードサイズをピクセルに変換する
-const DPI = 150;
-const MM  = DPI / 25.4; // 1mmあたりのピクセル数
+// config.js の SHEET_DPI を基準に各ピクセル値を計算
+const MM  = SHEET_DPI / 25.4; // 1mmあたりのピクセル数
 
 // A4用紙サイズ（mm → px）
 const A4W = Math.round(210 * MM); // 横
@@ -31,9 +29,9 @@ const A4H = Math.round(297 * MM); // 縦
 const CW = Math.round(63 * MM); // カード横
 const CH = Math.round(88 * MM); // カード縦
 
-// シート上のマージン・カード間隔（mm → px）
-const MAR = Math.round(6   * MM); // 用紙外周の余白
-const GAP = Math.round(1.5 * MM); // カード同士の隙間
+// シート上のマージン・カード間隔（config の mm 値 → px）
+const MAR = Math.round(SHEET_MARGIN_MM * MM);
+const GAP = Math.round(CARD_GAP_MM    * MM);
 
 // A4に収まるカードの列数・行数を自動計算
 const COLS = Math.floor((A4W - MAR * 2 + GAP) / (CW + GAP));
@@ -800,7 +798,7 @@ function drawMonsterCard(ctx, card, x, y) {
 
   ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
   ctx.font         = `bold ${FONT_SIZE.cost}px '${FONT_FAMILY}', serif`;
-  ctx.textAlign    = 'left';
+  ctx.textAlign    = 'center';
   ctx.textBaseline = 'top';
   fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 
@@ -925,7 +923,7 @@ function drawMagicCard(ctx, card, x, y) {
   // コスト（左上）
   ctx.lineWidth    = FONT_SIZE.cost * TEXT_OUTLINE_RATIO;
   ctx.font         = `bold ${FONT_SIZE.cost}px '${FONT_FAMILY}', serif`;
-  ctx.textAlign    = 'left';
+  ctx.textAlign    = 'center';
   ctx.textBaseline = 'top';
   fillTextOutlined(ctx, String(card.cost), px(tp.cost.x), px(tp.cost.y));
 

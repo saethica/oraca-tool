@@ -19,8 +19,7 @@
    );
    ============================================= */
 
-const DECK_TABLE      = 'r_deck';
-const DECK_CARD_TABLE = 'r_deck_card';
+// DECK_TABLE / DECK_CARD_TABLE は config.js で定義
 
 let deckList            = [];
 let pendingDeckCardId   = null;
@@ -255,6 +254,7 @@ function renderDeckPanel() {
   body.innerHTML = `
     <div class="deck-section-header">
       <span class="deck-count">${countLabel}</span>
+      <button id="btn-deck-export" class="btn-deck-export" onclick="exportDeckPNG()">PNG出力</button>
       <button class="btn-deck-delete" onclick="deleteDeck('${deck.id}','${nameEsc}')">デッキ削除</button>
     </div>
     ${sorted.length > 0
@@ -263,6 +263,10 @@ function renderDeckPanel() {
            <tbody>${rows}</tbody>
          </table>`
       : '<div class="deck-loading">該当するカードがありません</div>'}`;
+
+  // 列幅リサイズを適用
+  const table = body.querySelector('.db-table');
+  makeTableResizable(table, 'oraka-col-widths-deck');
 }
 
 // ─── ホバー時プレビュー ───────────────────────
@@ -388,6 +392,102 @@ async function submitAddToDeck() {
 
   closeDeckDialog();
   showSaveToast(`デッキ「${deckName}」にカードを追加しました`);
+}
+
+// ─── デッキ PNG 出力 ──────────────────────────
+async function exportDeckPNG() {
+  if (!selectedDeckId) return;
+
+  const items = deckItemsByDeck[selectedDeckId] || [];
+  if (items.length === 0) { alert('デッキにカードがありません'); return; }
+
+  const btn = document.getElementById('btn-deck-export');
+  if (btn) { btn.disabled = true; btn.textContent = '出力中...'; }
+
+  try {
+    // 枚数分展開
+    const expanded = items.flatMap(({ card, copies }) => Array(copies ?? 1).fill(card));
+
+    // 画像を一括ロード（キャッシュ優先）
+    const paths = [...new Set(expanded.map(c => c.image_path).filter(Boolean))];
+    await Promise.all(paths.map(async path => {
+      if (!deckPreviewImgCache[path]) {
+        const img = await loadCardImageFromStorage(path);
+        if (img) deckPreviewImgCache[path] = img;
+      }
+    }));
+
+    // ローカルカード形式に変換 + 画像セット
+    const localCards = expanded.map(dbCard => {
+      const card = dbCardToLocal(dbCard);
+      if (dbCard.image_path && deckPreviewImgCache[dbCard.image_path]) {
+        card._image = deckPreviewImgCache[dbCard.image_path];
+      }
+      return card;
+    });
+
+    // 複数ページ対応
+    const EX   = 2;
+    const eW   = A4W * EX, eH   = A4H * EX;
+    const eCW  = CW  * EX, eCH  = CH  * EX;
+    const eMAR = MAR * EX, eGAP = GAP * EX;
+
+    const canvas    = document.getElementById('render-canvas');
+    canvas.width    = eW;
+    canvas.height   = eH;
+    const deckName  = deckList.find(d => d.id === selectedDeckId)?.name || 'deck';
+    const pageCount = Math.ceil(localCards.length / MAX);
+    const ts        = Date.now();
+
+    for (let page = 0; page < pageCount; page++) {
+      const pageCards = localCards.slice(page * MAX, (page + 1) * MAX);
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, eW, eH);
+
+      ctx.strokeStyle = '#cccccc';
+      ctx.lineWidth   = 0.8;
+      ctx.setLineDash([4, 10]);
+      drawGuideLines(ctx, pageCards.length, eW, eH, eMAR, eCW, eCH, eGAP);
+      ctx.setLineDash([]);
+
+      pageCards.forEach((card, i) => {
+        const col = i % COLS;
+        const row = Math.floor(i / COLS);
+        const cx  = eMAR + col * (eCW + eGAP);
+        const cy  = eMAR + row * (eCH + eGAP);
+        ctx.save();
+        ctx.scale(EX, EX);
+        if (card.type === 'monster') {
+          drawMonsterCard(ctx, card, cx / EX, cy / EX);
+        } else {
+          drawMagicCard(ctx, card, cx / EX, cy / EX);
+        }
+        ctx.restore();
+      });
+
+      const pageLabel = pageCount > 1 ? ` (${page + 1}/${pageCount})` : '';
+      ctx.fillStyle    = '#aaaaaa';
+      ctx.font         = '20px sans-serif';
+      ctx.textAlign    = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`オラカ作成ツール — ${localCards.length}枚 / 63×88mm / 300dpi${pageLabel}`, eMAR, eH - 6);
+
+      const suffix = pageCount > 1 ? `-p${page + 1}` : '';
+      const a = document.createElement('a');
+      a.download = `oraka-deck-${deckName}${suffix}-${ts}.png`;
+      a.href     = canvas.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      // ブラウザのダウンロード制限を避けるため少し待機
+      if (page < pageCount - 1) await new Promise(r => setTimeout(r, 300));
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'PNG出力'; }
+  }
 }
 
 // ─── カードをデッキから除外 ───────────────────

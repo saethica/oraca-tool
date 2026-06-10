@@ -2,8 +2,30 @@
    オラカ作成ツール - 設定ファイル
    ============================================= */
 
-// 管理者メールアドレス（全ユーザーのカードを閲覧・削除可能）
+// ─── 管理者 ───────────────────────────────────
 const ADMIN_EMAILS = ['oraorashare@gmail.com'];
+
+// ─── Supabase テーブル / ストレージ ──────────
+const TABLE            = 'r_card';        // カードテーブル
+const BUCKET           = 'card_images';   // 画像バケット
+const DECK_TABLE       = 'r_deck';        // デッキテーブル
+const DECK_CARD_TABLE  = 'r_deck_card';   // デッキカードテーブル
+
+// ─── シート・カードサイズ ─────────────────────
+const SHEET_DPI        = 150;   // プレビュー表示 DPI
+const SHEET_MARGIN_MM  = 6;     // 用紙外周の余白（mm）
+const CARD_GAP_MM      = 1.5;   // カード間の隙間（mm）
+
+// ─── パネル UI ────────────────────────────────
+const PREVIEW_WIDTH         = 500;   // DBパネル・デッキパネルのプレビュー幅（px）
+const DB_PANEL_MAX_WIDTH    = 2000;  // DBパネルの最大幅（px）
+const DECK_PANEL_MAX_WIDTH  = 2000;  // デッキパネルの最大幅（px）
+;(function() {
+  const r = document.documentElement.style;
+  r.setProperty('--preview-width',        `${PREVIEW_WIDTH + 40}px`);
+  r.setProperty('--db-panel-max-width',   `${DB_PANEL_MAX_WIDTH}px`);
+  r.setProperty('--deck-panel-max-width', `${DECK_PANEL_MAX_WIDTH}px`);
+})();
 
 // フォント設定
 // TTF/OTF/WOFFファイルのパス、またはGoogle FontsのURL
@@ -32,7 +54,7 @@ const TEXT_OUTLINE_RATIO = 0.00;     // 縁取り幅 = フォントサイズ × 
 // テキスト位置（mm単位、カード左上が原点）
 const TEXT_POS = {
   monster: {
-    cost:        { x:  4.2, y: 3.2 },
+    cost:        { x:  6.0, y: 3.2 },
     name:        { x: 35.5, y: 2.0 },
     race:        { x: 35.5, y: 7.1 },
     atk:         { x: 60.6, y: 10.8 },
@@ -41,7 +63,7 @@ const TEXT_POS = {
     flavorText:  { x: 31.5, y: 80.9, maxW: 58.3, lineH: 2.4, maxH: 4.8 },
   },
   magic: {
-    cost:         { x:  4.2, y: 3.2 },
+    cost:         { x:  6.0, y: 3.2 },
     name:         { x: 35.5, y: 2.0 },
     race:         { x: 35.5, y: 7.1 },
     effect1Label: { x:  2.4, y: 43.9 },
@@ -54,9 +76,6 @@ const TEXT_POS = {
 // カード名の字間（px、負の値で詰める）
 const NAME_LETTER_SPACING = -1.5;
 
-// DBパネル・デッキパネルのプレビュー幅（px）
-const PREVIEW_WIDTH = 500;
-document.documentElement.style.setProperty('--preview-width', `${PREVIEW_WIDTH + 40}px`);
 
 // フォントサイズ（px）
 const FONT_SIZE = {
