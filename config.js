@@ -90,15 +90,15 @@ const FONT_SIZE = {
 };
 
 // SVGオーバーレイの不透明度（0.0=完全透明 〜 1.0=完全不透明）
-const SVG_ALPHA = 0.3;
+const SVG_ALPHA = 0.6;
 
 // SVGシェイプの縁取り
 const SVG_SHAPE_STROKE_COLOR = '#000000';  // 縁取り色
 const SVG_SHAPE_STROKE_WIDTH = 0.2;        // 縁取り幅（mm）（0=無効）
 
 // フッターボタンの不透明度
-const FOOT_BTN_ON_ALPHA  = 0.8;
-const FOOT_BTN_OFF_ALPHA = 0.3;
+const FOOT_BTN_ON_ALPHA  = 0.9;
+const FOOT_BTN_OFF_ALPHA = 0.6;
 
 // カード種別ごとの固定テーマ色
 const CARD_THEMES = {

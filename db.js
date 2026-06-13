@@ -5,16 +5,20 @@
 // BUCKET / TABLE は config.js で定義
 
 // ─── カードサイズにリサイズして JPEG 変換 ────
+// 保存解像度: カード寸法の 2 倍（300 DPI 相当）で高画質保存
+const SAVE_SCALE = 2;
 function compressToJpeg(dataURL) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
+      const sw_ = CW * SAVE_SCALE;
+      const sh_ = CH * SAVE_SCALE;
       const canvas = document.createElement('canvas');
-      canvas.width  = CW;
-      canvas.height = CH;
+      canvas.width  = sw_;
+      canvas.height = sh_;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, CW, CH);
+      ctx.fillRect(0, 0, sw_, sh_);
 
       // object-fit:cover 相当（中央クロップ）
       const ir = img.width / img.height;
@@ -27,10 +31,10 @@ function compressToJpeg(dataURL) {
         sw = img.width;  sh = sw / cr;
         sx = 0;          sy = (img.height - sh) / 2;
       }
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CW, CH);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw_, sh_);
       canvas.toBlob(
         blob => blob ? resolve(blob) : reject(new Error('変換失敗')),
-        'image/jpeg', 0.85
+        'image/jpeg', 0.92
       );
     };
     img.onerror = () => reject(new Error('画像読み込み失敗'));
