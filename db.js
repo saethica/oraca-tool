@@ -7,7 +7,7 @@
 // ─── カードサイズにリサイズして JPEG 変換 ────
 // 保存解像度: カード寸法の 2 倍（300 DPI 相当）で高画質保存
 const SAVE_SCALE = 2;
-function compressToJpeg(dataURL) {
+function compressToJpeg(dataURL, imgPos) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -20,18 +20,14 @@ function compressToJpeg(dataURL) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, sw_, sh_);
 
-      // object-fit:cover 相当（中央クロップ）
-      const ir = img.width / img.height;
-      const cr = CW / CH;
-      let sx, sy, sw, sh;
-      if (ir > cr) {
-        sh = img.height; sw = sh * cr;
-        sy = 0;          sx = (img.width - sw) / 2;
-      } else {
-        sw = img.width;  sh = sw / cr;
-        sx = 0;          sy = (img.height - sh) / 2;
-      }
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw_, sh_);
+      // object-fit:cover + エディタでのユーザー調整（imgPos）を焼き込む
+      const p    = imgPos || { x: 0, y: 0, s: 1 };
+      const base = Math.max(sw_ / img.width, sh_ / img.height) * (p.s || 1);
+      const w = img.width  * base;
+      const h = img.height * base;
+      const x = (sw_ - w) / 2 + (p.x || 0) * sw_;
+      const y = (sh_ - h) / 2 + (p.y || 0) * sh_;
+      ctx.drawImage(img, x, y, w, h);
       canvas.toBlob(
         blob => blob ? resolve(blob) : reject(new Error('変換失敗')),
         'image/jpeg', 0.92
@@ -43,8 +39,8 @@ function compressToJpeg(dataURL) {
 }
 
 // ─── 画像アップロード（共通） ─────────────────
-async function uploadImage(userId, imageData) {
-  const blob = await compressToJpeg(imageData);
+async function uploadImage(userId, imageData, imgPos) {
+  const blob = await compressToJpeg(imageData, imgPos);
   const path = `${userId}/${Date.now()}.jpg`;
   const { error } = await sb.storage
     .from(BUCKET)
@@ -79,7 +75,7 @@ async function saveCardToDB(card) {
 
   let imagePath = card._imagePath || null;
   if (card.imageData) {
-    try { imagePath = await uploadImage(user.id, card.imageData); }
+    try { imagePath = await uploadImage(user.id, card.imageData, card.imgPos); }
     catch (e) { return { error: e }; }
   }
 
@@ -98,7 +94,7 @@ async function updateCardInDB(card) {
     if (card._imagePath) {
       await sb.storage.from(BUCKET).remove([card._imagePath]);
     }
-    try { imagePath = await uploadImage(user.id, card.imageData); }
+    try { imagePath = await uploadImage(user.id, card.imageData, card.imgPos); }
     catch (e) { return { error: e }; }
   }
 

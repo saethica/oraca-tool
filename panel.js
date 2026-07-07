@@ -46,6 +46,17 @@ function closeDBPanel() {
   document.getElementById('db-panel').style.display = 'none';
 }
 
+// ─── カード一覧 ⇄ デッキ一覧のタブ切り替え ────
+function switchPanelTab(target) {
+  if (target === 'deck') {
+    closeDBPanel();
+    openDeckPanel();
+  } else {
+    closeDeckPanel();
+    openDBPanel();
+  }
+}
+
 // ─── ソート列を切り替え ───────────────────────
 function sortDBBy(col) {
   if (panelSort.col === col) {

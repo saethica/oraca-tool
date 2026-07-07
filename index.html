@@ -33,31 +33,52 @@
 
     <header>
       <h1>オラカ作成ツール</h1>
+
+      <!-- 画面モード切替 -->
+      <nav class="mode-toggle" id="mode-toggle">
+        <button id="mode-btn-edit" class="active" onclick="switchMode('edit')">
+          <span class="mode-icon">✎</span>カード登録
+        </button>
+        <button id="mode-btn-print" onclick="switchMode('print')">
+          <span class="mode-icon">⎙</span>印刷
+        </button>
+      </nav>
+
       <div class="header-right">
         <span id="user-email-display" class="user-email-display"></span>
         <span id="admin-badge" class="admin-badge" style="display:none">管理者</span>
         <button class="btn-logout" id="btn-logout" style="display:none" onclick="signOut()">ログアウト</button>
-        <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
-        <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
       </div>
     </header>
 
     <div class="app">
 
-      <!-- 左パネル：入力フォーム -->
-      <div class="form-panel">
+      <!-- ============================================
+           カード登録モード（設計図風エディタ）
+           ============================================ -->
+      <section id="edit-view" class="edit-view">
 
-        <!-- モンスター / 魔法 タブ切り替え -->
-        <div class="type-toggle">
-          <button class="active" data-type="monster" onclick="switchType('monster', this)">モンスター</button>
-          <button data-type="magic" onclick="switchType('magic', this)">魔法</button>
+        <div class="edit-topbar">
+          <!-- モンスター / 魔法 タブ切り替え -->
+          <div class="type-toggle">
+            <button class="active" data-type="monster" onclick="switchType('monster', this)">モンスター</button>
+            <button data-type="magic" onclick="switchType('magic', this)">魔法</button>
+          </div>
         </div>
 
-        <!-- フォーム本体（JS で動的に生成） -->
-        <div class="form-body" id="form-body"></div>
+        <div class="editor-stage" id="editor-stage">
+          <svg id="editor-lines" class="editor-lines" aria-hidden="true"></svg>
+          <div class="editor-grid">
+            <div class="editor-col" id="editor-left"></div>
+            <div class="editor-card-wrap" id="editor-card-wrap">
+              <canvas id="editor-card"></canvas>
+              <div class="editor-img-hint">イラスト：ドラッグで移動 ／ ホイールで拡大縮小 ／ ダブルクリックでリセット</div>
+            </div>
+            <div class="editor-col" id="editor-right"></div>
+          </div>
+        </div>
 
-        <!-- 追加ボタン -->
-        <div class="form-footer">
+        <div class="editor-footer">
           <div class="footer-copies">
             <select id="f-copies">
               <option value="1">1枚</option>
@@ -66,21 +87,29 @@
             </select>
           </div>
           <button class="btn-add" onclick="addCard()">シートに追加</button>
+          <button class="btn-save-one" id="btn-save-one" onclick="saveCurrentCardToDB()">DBに保存</button>
+          <div class="editor-footer-spacer"></div>
+          <button class="btn-db-browse" onclick="openDBPanel()">カード一覧</button>
+          <button class="btn-deck" onclick="openDeckPanel()">デッキ一覧</button>
         </div>
 
-      </div>
+      </section>
 
-      <!-- 右パネル：プレビュー -->
-      <div class="preview-panel">
+      <!-- ============================================
+           印刷モード（A4シートプレビュー）
+           ============================================ -->
+      <section id="print-view" class="print-view" style="display:none">
 
         <!-- 上部ステータスバー -->
         <div class="preview-bar">
           <div class="meta" id="sheet-meta">シートにカードがありません</div>
           <div class="card-chips" id="card-chips"></div>
           <div class="preview-btn-group">
+            <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
             <button class="btn-save-all"  id="btn-save-all"  onclick="saveAllCards()">DBに保存</button>
-            <button class="btn-db-browse" id="btn-db-browse" onclick="openDBPanel()">DB参照</button>
-            <button class="btn-deck"      id="btn-deck"      onclick="openDeckPanel()">デッキ</button>
+            <button class="btn-db-browse" id="btn-db-browse" onclick="openDBPanel()">カード一覧</button>
+            <button class="btn-deck"      id="btn-deck"      onclick="openDeckPanel()">デッキ一覧</button>
+            <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
           </div>
         </div>
 
@@ -88,12 +117,12 @@
         <div class="canvas-area" id="canvas-area">
           <div class="empty-state" id="empty-state">
             <h3>シートが空です</h3>
-            <p>左のフォームでカードを作成し、<br>「シートに追加」を押してください。</p>
+            <p>カード登録モードでカードを作成し、<br>「シートに追加」を押してください。</p>
           </div>
-          <canvas id="print-sheet"></canvas>
+          <canvas id="print-sheet" title="カードをクリックすると編集できます"></canvas>
         </div>
 
-      </div>
+      </section>
 
     </div>
 
@@ -106,7 +135,10 @@
   <div id="db-panel" class="db-panel-overlay" style="display:none" onclick="handlePanelOverlayClick(event)">
     <div class="db-panel">
       <div class="db-panel-header">
-        <span class="db-panel-title">登録済みカード一覧 <span id="db-panel-count" class="db-panel-count"></span></span>
+        <div class="panel-tabs">
+          <button class="panel-tab active">カード一覧 <span id="db-panel-count" class="db-panel-count"></span></button>
+          <button class="panel-tab" onclick="switchPanelTab('deck')">デッキ一覧</button>
+        </div>
         <button class="db-panel-close" onclick="closeDBPanel()">✕</button>
       </div>
       <div class="db-panel-filter">
@@ -117,7 +149,7 @@
           <button class="db-filter-btn"        data-type="magic"   onclick="setPanelTypeFilter('magic',this)">魔法</button>
         </div>
         <label class="db-filter-anima-label">
-          <input type="checkbox" id="db-filter-anima" onchange="applyPanelFilter()">
+          <span class="switch switch-sm"><input type="checkbox" id="db-filter-anima" onchange="applyPanelFilter()"><span class="switch-track"></span></span>
           神獣のみ
         </label>
       </div>
@@ -141,7 +173,10 @@
        onclick="handleDeckPanelOverlayClick(event)">
     <div class="deck-panel">
       <div class="db-panel-header">
-        <span class="db-panel-title">デッキ一覧</span>
+        <div class="panel-tabs">
+          <button class="panel-tab" onclick="switchPanelTab('db')">カード一覧</button>
+          <button class="panel-tab active">デッキ一覧</button>
+        </div>
         <button class="db-panel-close" onclick="closeDeckPanel()">✕</button>
       </div>
       <div class="deck-panel-filter">
@@ -163,7 +198,7 @@
       <div class="deck-panel-content">
         <div id="deck-panel-body" class="deck-panel-body"></div>
         <div class="db-panel-preview">
-          <canvas id="deck-preview-canvas" style="display:none;border-radius:4px;box-shadow:0 6px 28px rgba(0,0,0,0.25);max-width:100%;height:auto;"></canvas>
+          <canvas id="deck-preview-canvas" style="display:none;border-radius:8px;box-shadow:0 6px 28px rgba(0,0,0,0.25);max-width:100%;height:auto;"></canvas>
           <p class="db-preview-hint" id="deck-preview-hint">カードにカーソルを合わせるとプレビューが表示されます</p>
         </div>
       </div>
@@ -195,7 +230,7 @@
         <div class="deck-dialog-footer">
           <span id="deck-dialog-copies" class="deck-dialog-copies">1枚を追加</span>
           <button class="btn-add" onclick="submitAddToDeck()">追加</button>
-          <button class="btn-clear" onclick="closeDeckDialog()">キャンセル</button>
+          <button class="btn-cancel" onclick="closeDeckDialog()">キャンセル</button>
         </div>
       </div>
     </div>
@@ -207,6 +242,7 @@
   <script src="db.js"></script>
   <script src="panel.js"></script>
   <script src="deck.js"></script>
+  <script src="editor.js"></script>
   <script src="main.js"></script>
 
 </body>

@@ -92,6 +92,7 @@ function switchType(type, btn) {
   editingIndex = -1;
   currentImageData = null;
   currentImage     = null;
+  currentImgPos    = IMG_POS_DEFAULT();
 
   document.querySelectorAll('.type-toggle button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -99,147 +100,16 @@ function switchType(type, btn) {
   renderForm();
 }
 
-/**
- * フォーム本体を現在の cardType に合わせて HTML で描画する
- * モンスターと魔法でフィールド構成が異なるため、まるごと差し替える方式
- */
-function renderForm() {
-  const body = document.getElementById('form-body');
-
-  if (cardType === 'monster') {
-    // --- モンスター用フォーム ---
-    body.innerHTML = `
-      <div class="field-group">
-        <div class="section-divider">基本情報</div>
-
-        <div class="field">
-          <label>カード名</label>
-          <input type="text" id="f-name" placeholder="例: 炎竜ヴァルカン" maxlength="20">
-        </div>
-
-        <div class="field">
-          <label>イラスト</label>
-          <input type="file" id="f-image" accept="image/*" onchange="previewImage(this)">
-          <img id="f-image-preview" class="image-preview">
-        </div>
-
-        <div class="field">
-          <label>テーマ</label>
-          <input type="text" id="f-race" placeholder="例: ドラゴン族">
-        </div>
-
-        <div class="field-row" style="grid-template-columns:64px 1fr;align-items:start">
-          <div class="field">
-            <label>コスト</label>
-            <input type="number" id="f-cost" value="3" min="0" max="99">
-          </div>
-          <div class="field" style="align-items:flex-start">
-            <label for="f-anima">神獣</label>
-            <input type="checkbox" id="f-anima" class="anima-checkbox">
-          </div>
-        </div>
-      </div>
-
-      <div class="field-group">
-        <div class="section-divider">効果・テキスト</div>
-
-        <div class="field">
-          <label>効果</label>
-          <textarea id="f-effect" rows="4" placeholder="このモンスターの効果を入力..."></textarea>
-        </div>
-
-        <div class="field">
-          <label>フレーバーテキスト</label>
-          <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
-        </div>
-      </div>
-
-      <div class="field-group">
-        <div class="section-divider">ステータス</div>
-
-        <div class="field-row" style="grid-template-columns:120px 1fr;align-items:start">
-          <div class="field">
-            <label>パワー</label>
-            <input type="number" id="f-atk" value="1500" min="0" max="9999">
-          </div>
-          <div class="field">
-            <label>攻撃方向</label>
-            <div class="atk-dir-group">
-              <label class="atk-dir-label"><input type="checkbox" id="f-dir-l"> 左</label>
-              <label class="atk-dir-label"><input type="checkbox" id="f-dir-f" checked> 前</label>
-              <label class="atk-dir-label"><input type="checkbox" id="f-dir-r"> 右</label>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    `;
-
-  } else {
-    // --- 魔法用フォーム ---
-    // 効果1 = カード上半分（MAGICゾーン）
-    // 効果2 = カード下半分（TRAPゾーン）
-    body.innerHTML = `
-      <div class="field-group">
-        <div class="section-divider">基本情報</div>
-
-        <div class="field">
-          <label>カード名</label>
-          <input type="text" id="f-name" placeholder="例: 業火の呪文" maxlength="20">
-        </div>
-
-        <div class="field">
-          <label>イラスト</label>
-          <input type="file" id="f-image" accept="image/*" onchange="previewImage(this)">
-          <img id="f-image-preview" class="image-preview">
-        </div>
-
-        <div class="field">
-          <label>テーマ</label>
-          <input type="text" id="f-race" placeholder="例: 呪術">
-        </div>
-
-        <div class="field" style="max-width:80px">
-          <label>コスト</label>
-          <input type="number" id="f-cost" value="2" min="0" max="99">
-        </div>
-      </div>
-
-      <div class="field-group">
-        <div class="section-divider">効果・テキスト</div>
-
-        <div class="field">
-          <div class="effect-label">
-            <label>効果 1</label>
-            <span class="badge badge-top">上半分</span>
-          </div>
-          <textarea id="f-effect" rows="3" placeholder="魔法の効果を入力..."></textarea>
-        </div>
-
-        <div class="field">
-          <div class="effect-label">
-            <label>効果 2</label>
-            <span class="badge badge-bottom">下半分</span>
-          </div>
-          <textarea id="f-effect2" rows="3" placeholder="トラップの効果を入力..."></textarea>
-        </div>
-
-        <div class="field">
-          <label>フレーバーテキスト</label>
-          <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
-        </div>
-      </div>
-
-    `;
-  }
-}
+/* renderForm は editor.js（カード登録モード）で定義 */
 
 function previewImage(input) {
   if (!input.files || !input.files[0]) return;
   const reader = new FileReader();
   reader.onload = e => {
     currentImageData = e.target.result;
+    currentImgPos    = IMG_POS_DEFAULT();
     currentImage = new Image();
+    currentImage.onload = () => refreshEditorPreview();
     currentImage.src = currentImageData;
     const preview = document.getElementById('f-image-preview');
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
@@ -260,48 +130,24 @@ renderForm();
  * 枚数がシートの空きを超える場合は自動的にカットする
  */
 function addCard() {
-  const name   = document.getElementById('f-name')?.value.trim()   || '名称未設定';
-  const cost   = parseInt(document.getElementById('f-cost')?.value)  || 0;
-  const effect = document.getElementById('f-effect')?.value.trim()  || '';
-  const flavor = document.getElementById('f-flavor')?.value.trim()  || '';
+  const input  = readFormCard(); // editor.js（imgPos 含む）
   const copies = Math.max(1, parseInt(document.getElementById('f-copies')?.value) || 1);
-  const animaFlg  = document.getElementById('f-anima')?.checked ?? false;
-
-  const readTypeFields = card => {
-    if (card.type === 'monster') {
-      card.race     = document.getElementById('f-race')?.value.trim() || '';
-      card.atk      = parseInt(document.getElementById('f-atk')?.value)  || 0;
-      card.atkDirs  = [
-        document.getElementById('f-dir-l')?.checked ?? false,
-        document.getElementById('f-dir-f')?.checked ?? false,
-        document.getElementById('f-dir-r')?.checked ?? false,
-      ];
-      card.animaFlg = animaFlg;
-    } else {
-      card.race    = document.getElementById('f-race')?.value.trim()   || '';
-      card.effect2 = document.getElementById('f-effect2')?.value.trim() || '';
-    }
-  };
 
   if (editingIndex >= 0) {
     const c = cards[editingIndex];
     const available = MAX - cards.reduce((s, x) => s + x.copies, 0) + c.copies;
-    c.name      = name;
-    c.cost      = cost;
-    c.effect    = effect;
-    c.flavor    = flavor;
-    c.copies    = Math.min(Math.max(1, copies), available);
-    c.imageData = currentImageData;
-    c._image    = currentImage;
-    c._saved    = false;
-    readTypeFields(c);
+    Object.assign(c, input);
+    c.copies = Math.min(Math.max(1, copies), available);
+    c._saved = false;
     editingIndex = -1;
     currentImageData = null;
     currentImage     = null;
+    currentImgPos    = IMG_POS_DEFAULT();
     document.querySelector('.btn-add').textContent = 'シートに追加';
     updateChips();
     renderSheet();
     renderForm();
+    showSaveToast(`「${c.name}」を更新しました`);
     return;
   }
 
@@ -309,14 +155,15 @@ function addCard() {
   const allowed = Math.min(copies, MAX - total);
   if (allowed <= 0) { alert(`シートが満杯です（最大 ${MAX} 枚）`); return; }
 
-  const card = { type: cardType, name, cost, effect, flavor, copies: allowed, imageData: currentImageData, _image: currentImage };
-  readTypeFields(card);
+  const card = { ...input, copies: allowed };
   cards.push(card);
   currentImageData = null;
   currentImage     = null;
+  currentImgPos    = IMG_POS_DEFAULT();
   updateChips();
   renderSheet();
   renderForm();
+  showSaveToast(`「${card.name}」をシートに追加しました（${allowed}枚）`);
 }
 
 /**
@@ -329,6 +176,7 @@ function removeCard(index) {
     editingIndex = -1;
     currentImageData = null;
     currentImage     = null;
+    currentImgPos    = IMG_POS_DEFAULT();
     document.querySelector('.btn-add').textContent = 'シートに追加';
     renderForm();
   } else if (editingIndex > index) {
@@ -372,13 +220,16 @@ function editCard(index) {
 
   currentImageData = card.imageData || null;
   currentImage     = card._image    || null;
+  currentImgPos    = card.imgPos ? { ...card.imgPos } : IMG_POS_DEFAULT();
   if (currentImageData) {
     const preview = document.getElementById('f-image-preview');
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   }
 
   document.querySelector('.btn-add').textContent = '更新する';
-  document.querySelector('.form-panel').scrollTop = 0;
+
+  // 編集はカード登録モードで行う
+  switchMode('edit');
 }
 
 
@@ -492,17 +343,19 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawImageContain(ctx, img, dx, dy, dw, dh) {
-  const ir = img.width / img.height;
-  const dr = dw / dh;
-  let w, h, x, y;
-  if (ir > dr) {
-    w = dw; h = dw / ir;
-    x = dx; y = dy + (dh - h) / 2;
-  } else {
-    h = dh; w = dh * ir;
-    y = dy; x = dx + (dw - w) / 2;
-  }
+/**
+ * カードイラストを描画する（cover フィット + ユーザー調整）
+ * card.imgPos = { x, y, s } … x/y はカード寸法比のオフセット、s は拡大率
+ */
+function drawCardIllustration(ctx, card, W, H) {
+  const img = card._image;
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const p    = card.imgPos || { x: 0, y: 0, s: 1 };
+  const base = Math.max(W / img.naturalWidth, H / img.naturalHeight) * (p.s || 1);
+  const w = img.naturalWidth  * base;
+  const h = img.naturalHeight * base;
+  const x = (W - w) / 2 + (p.x || 0) * W;
+  const y = (H - h) / 2 + (p.y || 0) * H;
   ctx.drawImage(img, x, y, w, h);
 }
 
@@ -523,6 +376,7 @@ async function loadCardTexture() {
     img.src = 'card-design/texture.jpg';
   });
   renderSheet();
+  refreshEditorPreview();
 }
 
 // オフスクリーンcanvasをキャッシュ（描画ごとのDOM生成を避ける）
@@ -679,6 +533,7 @@ async function loadCardSvgTemplates() {
     }
   }
   renderSheet();
+  refreshEditorPreview();
 }
 
 // ページ読み込み時にSVGテンプレートをキャッシュ
@@ -740,6 +595,7 @@ async function loadAllSvgParts() {
     ], magicParts),
   ]);
   renderSheet();
+  refreshEditorPreview();
 }
 
 loadAllSvgParts();
@@ -766,7 +622,7 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.fillRect(0, 0, W, H);
 
   if (card._image && card._image.complete) {
-    drawImageContain(ctx, card._image, 0, 0, W, H);
+    drawCardIllustration(ctx, card, W, H);
   }
   ctx.restore();
 
@@ -892,7 +748,7 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.fillRect(0, 0, W, H);
 
   if (card._image && card._image.complete) {
-    drawImageContain(ctx, card._image, 0, 0, W, H);
+    drawCardIllustration(ctx, card, W, H);
   }
   ctx.restore();
 

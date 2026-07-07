@@ -1,0 +1,30 @@
+---
+name: verify
+description: このリポジトリ（静的サイト + Supabase）の動作確認手順
+---
+
+# 動作確認レシピ
+
+ビルド不要の静的サイト。Supabase 認証が全面オーバーレイでブロックするが、
+`showApp({ email: 'test@example.com' })` を page.evaluate で呼べば
+ログインなしで UI を表示できる（DB 通信を伴わないローカル機能はすべて検証可能）。
+
+## 手順
+
+1. 構文チェック: `node --check main.js editor.js panel.js deck.js db.js auth.js config.js`
+2. 静的サーバー: Node の http でリポジトリルートを配信（8123 番など）
+3. Playwright（chromium）でドライブ:
+   - `npx playwright install chromium`（未導入時）
+   - `page.evaluate(() => showApp({ email: 'test@example.com' }))` で認証バイパス
+   - デスクトップ 1440x900 とモバイル 390x844 の両方を確認
+4. 確認ポイント:
+   - カード登録モード: 入力→中央カードのライブプレビュー反映、引き出し線表示
+   - イラスト: `#f-image` にアップロード→カード上でドラッグ/ホイール（`currentImgPos` が変化）
+   - シートに追加→印刷モード→シート上のカードクリックで編集に戻る（`btn-add` が「更新する」）
+   - パネルタブ: カード一覧⇄デッキ一覧の切替
+   - モバイル: モード切替非表示・シート追加非表示・DBに保存が表示
+
+## 既知の無害なエラー
+
+- `card-design/*.html` の 404 ×3（loadCardSvgTemplates が参照するがリポジトリに存在しない。
+  フォールバックの SVG パーツ描画が使われるため実害なし・リニューアル以前からの挙動）

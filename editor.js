@@ -1,0 +1,458 @@
+/* =============================================
+   カード登録モード（設計図風エディタ）
+   ─────────────────────────────────────────────
+   - 画面中央に編集中カードのライブプレビューを表示
+   - 各入力フィールドからカード上の該当パーツへ
+     設計図のような引き出し線を描画する
+   - イラストはカード上でドラッグ移動・ホイール拡縮
+   - 画面モード（登録 / 印刷）の切り替えもここで管理
+   ============================================= */
+
+// 現在の画面モード（'edit' | 'print'）
+let appMode = 'edit';
+
+// 編集中イラストの配置（x/y はカード寸法に対する割合、s は拡大率）
+let currentImgPos = { x: 0, y: 0, s: 1 };
+
+const IMG_POS_DEFAULT = () => ({ x: 0, y: 0, s: 1 });
+
+// 各フィールドの引き出し線がカード上のどこを指すか（カード幅・高さに対する割合）
+const EDITOR_ANCHORS = {
+  monster: {
+    name:   [0.56, 0.050],
+    cost:   [0.095, 0.075],
+    race:   [0.56, 0.100],
+    image:  [0.50, 0.360],
+    effect: [0.42, 0.700],
+    flavor: [0.50, 0.915],
+    atk:    [0.94, 0.140],
+    dirs:   [0.50, 0.975],
+  },
+  magic: {
+    name:    [0.56, 0.050],
+    cost:    [0.095, 0.075],
+    race:    [0.56, 0.100],
+    image:   [0.50, 0.300],
+    effect:  [0.42, 0.560],
+    effect2: [0.42, 0.810],
+  },
+};
+
+
+/* =============================================
+   フォーム（フィールド）描画
+   ============================================= */
+
+/**
+ * 現在の cardType に合わせてエディタ左右のフィールドを描画する
+ * （旧 renderForm の置き換え。main.js から同名で呼ばれる）
+ */
+function renderForm() {
+  const left  = document.getElementById('editor-left');
+  const right = document.getElementById('editor-right');
+  if (!left || !right) return;
+
+  const nameField = ph => `
+    <div class="ed-field" data-line="name">
+      <label>カード名</label>
+      <input type="text" id="f-name" placeholder="${ph}" maxlength="20">
+    </div>`;
+
+  const imageField = `
+    <div class="ed-field" data-line="image">
+      <label>イラスト</label>
+      <input type="file" id="f-image" accept="image/*" onchange="previewImage(this)">
+      <img id="f-image-preview" class="image-preview" alt="">
+    </div>`;
+
+  const raceField = ph => `
+    <div class="ed-field" data-line="race">
+      <label>テーマ</label>
+      <input type="text" id="f-race" placeholder="${ph}">
+    </div>`;
+
+  if (cardType === 'monster') {
+    left.innerHTML = `
+      ${nameField('例: 炎竜ヴァルカン')}
+      ${raceField('例: ドラゴン族')}
+      <div class="ed-field" data-line="cost">
+        <div class="ed-inline">
+          <div class="ed-sub">
+            <label>コスト</label>
+            <input type="number" id="f-cost" value="3" min="0" max="99">
+          </div>
+          <div class="ed-sub">
+            <label>神獣</label>
+            <label class="switch">
+              <input type="checkbox" id="f-anima">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+      ${imageField}
+    `;
+    right.innerHTML = `
+      <div class="ed-field" data-line="atk">
+        <label>パワー</label>
+        <input type="number" id="f-atk" value="1500" min="0" max="9999">
+      </div>
+      <div class="ed-field" data-line="effect">
+        <label>効果</label>
+        <textarea id="f-effect" rows="4" placeholder="このモンスターの効果を入力..."></textarea>
+      </div>
+      <div class="ed-field" data-line="flavor">
+        <label>フレーバーテキスト</label>
+        <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
+      </div>
+      <div class="ed-field" data-line="dirs">
+        <label>攻撃方向</label>
+        <div class="atk-dir-group">
+          <label class="dir-pill"><input type="checkbox" id="f-dir-l"><span>左</span></label>
+          <label class="dir-pill"><input type="checkbox" id="f-dir-f" checked><span>前</span></label>
+          <label class="dir-pill"><input type="checkbox" id="f-dir-r"><span>右</span></label>
+        </div>
+      </div>
+    `;
+  } else {
+    left.innerHTML = `
+      ${nameField('例: 業火の呪文')}
+      ${raceField('例: 呪術')}
+      <div class="ed-field" data-line="cost">
+        <div class="ed-sub" style="max-width:110px">
+          <label>コスト</label>
+          <input type="number" id="f-cost" value="2" min="0" max="99">
+        </div>
+      </div>
+      ${imageField}
+    `;
+    right.innerHTML = `
+      <div class="ed-field" data-line="effect">
+        <label>効果 1 <span class="badge badge-top">上半分</span></label>
+        <textarea id="f-effect" rows="3" placeholder="魔法の効果を入力..."></textarea>
+      </div>
+      <div class="ed-field" data-line="effect2">
+        <label>効果 2 <span class="badge badge-bottom">下半分</span></label>
+        <textarea id="f-effect2" rows="3" placeholder="トラップの効果を入力..."></textarea>
+      </div>
+      <div class="ed-field" data-line="flavor">
+        <label>フレーバーテキスト</label>
+        <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
+      </div>
+    `;
+  }
+
+  // イラストプレビューを復元
+  if (currentImageData) {
+    const preview = document.getElementById('f-image-preview');
+    if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
+  }
+
+  requestAnimationFrame(() => {
+    refreshEditorPreview();
+    updateEditorLines();
+  });
+}
+
+
+/* =============================================
+   フォーム値の読み取り
+   ============================================= */
+
+/**
+ * フォームの現在値からカードオブジェクトを組み立てる
+ * addCard（main.js）とライブプレビューの両方で使う
+ */
+function readFormCard() {
+  const card = {
+    type:      cardType,
+    name:      document.getElementById('f-name')?.value.trim()   || '名称未設定',
+    cost:      parseInt(document.getElementById('f-cost')?.value)  || 0,
+    effect:    document.getElementById('f-effect')?.value.trim()  || '',
+    flavor:    document.getElementById('f-flavor')?.value.trim()  || '',
+    race:      document.getElementById('f-race')?.value.trim()    || '',
+    imageData: currentImageData,
+    _image:    currentImage,
+    imgPos:    { ...currentImgPos },
+  };
+  if (cardType === 'monster') {
+    card.atk     = parseInt(document.getElementById('f-atk')?.value) || 0;
+    card.atkDirs = [
+      document.getElementById('f-dir-l')?.checked ?? false,
+      document.getElementById('f-dir-f')?.checked ?? false,
+      document.getElementById('f-dir-r')?.checked ?? false,
+    ];
+    card.animaFlg = document.getElementById('f-anima')?.checked ?? false;
+  } else {
+    card.effect2 = document.getElementById('f-effect2')?.value.trim() || '';
+  }
+  return card;
+}
+
+
+/* =============================================
+   ライブプレビュー描画
+   ============================================= */
+
+function refreshEditorPreview() {
+  const canvas = document.getElementById('editor-card');
+  if (!canvas) return;
+
+  const S = 2; // 高解像度描画倍率
+  canvas.width  = CW * S;
+  canvas.height = CH * S;
+
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(S, S);
+  const card = readFormCard();
+  if (card.type === 'monster') {
+    drawMonsterCard(ctx, card, 0, 0);
+  } else {
+    drawMagicCard(ctx, card, 0, 0);
+  }
+  ctx.restore();
+}
+
+
+/* =============================================
+   引き出し線（設計図風）
+   ============================================= */
+
+function updateEditorLines() {
+  const svg    = document.getElementById('editor-lines');
+  const stage  = document.getElementById('editor-stage');
+  const cardEl = document.getElementById('editor-card');
+  if (!svg || !stage || !cardEl) return;
+
+  // モバイルでは縦積みレイアウトになるため線は描かない
+  if (window.matchMedia('(max-width: 900px)').matches) {
+    svg.innerHTML = '';
+    return;
+  }
+
+  const sr = stage.getBoundingClientRect();
+  const cr = cardEl.getBoundingClientRect();
+  if (sr.width === 0 || cr.width === 0) return;
+
+  // スクロールしてもずれないよう、コンテンツ座標系（scroll考慮）で描く
+  const ox = stage.scrollLeft - sr.left;
+  const oy = stage.scrollTop  - sr.top;
+  const w  = stage.scrollWidth;
+  const h  = stage.scrollHeight;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.style.width  = w + 'px';
+  svg.style.height = h + 'px';
+
+  const anchors = EDITOR_ANCHORS[cardType] || {};
+  let html = '';
+
+  stage.querySelectorAll('.ed-field[data-line]').forEach(field => {
+    const key = field.dataset.line;
+    const a   = anchors[key];
+    if (!a) return;
+
+    const fr     = field.getBoundingClientRect();
+    const isLeft = !!field.closest('#editor-left');
+
+    // 始点: フィールドボックスのカード側の辺の中央
+    const sx = (isLeft ? fr.right : fr.left) + ox;
+    const sy = fr.top + fr.height / 2 + oy;
+
+    // 終点: カード上のアンカー位置
+    const ex = cr.left + a[0] * cr.width  + ox;
+    const ey = cr.top  + a[1] * cr.height + oy;
+
+    // カギ折れ線（水平 → 垂直 → 水平）
+    const bend = sx + (ex - sx) * 0.42;
+    html += `
+      <path class="ed-line" data-for="${key}"
+            d="M ${sx} ${sy} L ${bend} ${sy} L ${bend} ${ey} L ${ex} ${ey}"/>
+      <circle class="ed-dot ed-dot-start" data-for="${key}" cx="${sx}" cy="${sy}" r="3"/>
+      <circle class="ed-dot" data-for="${key}" cx="${ex}" cy="${ey}" r="4"/>`;
+  });
+
+  svg.innerHTML = html;
+  highlightEditorLine(focusedLineKey);
+}
+
+// フォーカス中フィールドの線をハイライトする
+let focusedLineKey = null;
+
+function highlightEditorLine(key) {
+  focusedLineKey = key;
+  const svg = document.getElementById('editor-lines');
+  if (!svg) return;
+  svg.querySelectorAll('[data-for]').forEach(el =>
+    el.classList.toggle('hot', !!key && el.dataset.for === key)
+  );
+}
+
+
+/* =============================================
+   イラストのドラッグ移動・ホイール拡縮
+   ============================================= */
+
+function setupEditorCardInteraction() {
+  const canvas = document.getElementById('editor-card');
+  if (!canvas) return;
+
+  let drag = null;
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!currentImage) return;
+    e.preventDefault();
+    drag = { x: e.clientX, y: e.clientY, px: currentImgPos.x, py: currentImgPos.y };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('dragging');
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rect = canvas.getBoundingClientRect();
+    currentImgPos.x = drag.px + (e.clientX - drag.x) / rect.width;
+    currentImgPos.y = drag.py + (e.clientY - drag.y) / rect.height;
+    refreshEditorPreview();
+  });
+
+  const endDrag = () => { drag = null; canvas.classList.remove('dragging'); };
+  canvas.addEventListener('pointerup',     endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  canvas.addEventListener('wheel', e => {
+    if (!currentImage) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
+    currentImgPos.s = Math.min(4, Math.max(0.3, currentImgPos.s * factor));
+    refreshEditorPreview();
+  }, { passive: false });
+
+  canvas.addEventListener('dblclick', () => {
+    currentImgPos = IMG_POS_DEFAULT();
+    refreshEditorPreview();
+  });
+}
+
+
+/* =============================================
+   画面モード切り替え（登録 / 印刷）
+   ============================================= */
+
+function switchMode(mode) {
+  appMode = mode;
+  const editView  = document.getElementById('edit-view');
+  const printView = document.getElementById('print-view');
+  if (editView)  editView.style.display  = mode === 'edit'  ? 'flex' : 'none';
+  if (printView) printView.style.display = mode === 'print' ? 'flex' : 'none';
+  document.getElementById('mode-btn-edit')?.classList.toggle('active',  mode === 'edit');
+  document.getElementById('mode-btn-print')?.classList.toggle('active', mode === 'print');
+
+  if (mode === 'print') {
+    renderSheet();
+  } else {
+    requestAnimationFrame(() => {
+      refreshEditorPreview();
+      updateEditorLines();
+    });
+  }
+}
+
+
+/* =============================================
+   印刷シート上のカードクリック → 編集モードへ
+   ============================================= */
+
+function setupSheetClickToEdit() {
+  const canvas = document.getElementById('print-sheet');
+  if (!canvas) return;
+
+  canvas.addEventListener('click', e => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+
+    // クリック位置を A4 座標系（px）へ変換
+    const px = (e.clientX - rect.left) / rect.width  * A4W;
+    const py = (e.clientY - rect.top)  / rect.height * A4H;
+
+    const col = Math.floor((px - MAR) / (CW + GAP));
+    const row = Math.floor((py - MAR) / (CH + GAP));
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+
+    // カード枠の内側かどうか（隙間クリックは無視）
+    const inX = px - MAR - col * (CW + GAP);
+    const inY = py - MAR - row * (CH + GAP);
+    if (inX > CW || inY > CH) return;
+
+    const expandedIndex = row * COLS + col;
+
+    // 展開後インデックス → cards 配列のインデックスへ変換
+    let n = 0;
+    for (let i = 0; i < cards.length; i++) {
+      n += cards[i].copies;
+      if (expandedIndex < n) {
+        editCard(i);
+        return;
+      }
+    }
+  });
+}
+
+
+/* =============================================
+   単体カードをDBへ保存（スマホ・PC共通）
+   ============================================= */
+
+async function saveCurrentCardToDB() {
+  const btn  = document.getElementById('btn-save-one');
+  const card = readFormCard();
+
+  if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+  try {
+    const { error } = await saveCardToDB(card);
+    if (error) {
+      showSaveToast(`保存失敗: ${error.message}`, true);
+    } else {
+      showSaveToast(`「${card.name}」をDBに保存しました`);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'DBに保存'; }
+  }
+}
+
+
+/* =============================================
+   初期化
+   ============================================= */
+
+(function initEditor() {
+  const stage = document.getElementById('editor-stage');
+  if (!stage) return;
+
+  // 入力のたびにライブプレビューを更新
+  stage.addEventListener('input',  () => refreshEditorPreview());
+  stage.addEventListener('change', () => refreshEditorPreview());
+
+  // フォーカス中のフィールドの引き出し線をハイライト
+  stage.addEventListener('focusin', e => {
+    const field = e.target.closest?.('.ed-field');
+    highlightEditorLine(field?.dataset.line || null);
+  });
+  stage.addEventListener('focusout', () => highlightEditorLine(null));
+
+  // レイアウト変化に追従して引き出し線を再計算
+  window.addEventListener('resize', updateEditorLines);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => updateEditorLines());
+    ro.observe(stage);
+    const grid = stage.querySelector('.editor-grid');
+    if (grid) ro.observe(grid);
+  }
+
+  setupEditorCardInteraction();
+  setupSheetClickToEdit();
+
+  // Webフォント読込完了後に描き直す
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => refreshEditorPreview());
+  }
+})();
