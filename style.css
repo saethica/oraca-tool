@@ -1585,7 +1585,9 @@ input[type="file"]::file-selector-button:hover {
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   }
   .editor-footer .btn-save-one { flex: 1; padding: 12px; font-size: 13.5px; }
-  .btn-list { padding: 6px 14px; font-size: 11px; }
+  /* モバイルは登録専用: 一覧・新規作成ボタンは非表示 */
+  .btn-list { display: none; }
+  #btn-new  { display: none; }
   .edit-topbar { flex-wrap: wrap; }
 
   /* パネルは全画面表示 */

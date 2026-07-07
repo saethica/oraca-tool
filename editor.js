@@ -79,8 +79,6 @@ function renderForm() {
 
   if (cardType === 'monster') {
     left.innerHTML = `
-      ${nameField('例: 炎竜ヴァルカン')}
-      ${raceField('例: ドラゴン族')}
       <div class="ed-field" data-line="cost">
         <div class="ed-inline">
           <div class="ed-sub">
@@ -96,6 +94,8 @@ function renderForm() {
           </div>
         </div>
       </div>
+      ${nameField('例: 炎竜ヴァルカン')}
+      ${raceField('例: ドラゴン族')}
       ${imageField}
     `;
     right.innerHTML = `
@@ -122,14 +122,14 @@ function renderForm() {
     `;
   } else {
     left.innerHTML = `
-      ${nameField('例: 業火の呪文')}
-      ${raceField('例: 呪術')}
       <div class="ed-field" data-line="cost">
         <div class="ed-sub" style="max-width:110px">
           <label>コスト</label>
           <input type="number" id="f-cost" value="2" min="0" max="99">
         </div>
       </div>
+      ${nameField('例: 業火の呪文')}
+      ${raceField('例: 呪術')}
       ${imageField}
     `;
     right.innerHTML = `
