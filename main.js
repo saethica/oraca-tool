@@ -88,16 +88,21 @@ function drawCardBorder(ctx, W, H, color, b) {
  * @param {HTMLElement} btn - クリックされたボタン要素
  */
 function switchType(type, btn) {
+  if (type === cardType) return;
+  if (!confirmDiscard()) return; // 未保存入力の破棄確認（editor.js）
+
   cardType     = type;
   editingIndex = -1;
+  editingDb    = null;
   currentImageData = null;
   currentImage     = null;
   currentImgPos    = IMG_POS_DEFAULT();
+  editorDirty      = false;
 
   document.querySelectorAll('.type-toggle button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  document.querySelector('.btn-add').textContent = 'シートに追加';
   renderForm();
+  updateEditorStatus();
 }
 
 /* renderForm は editor.js（カード登録モード）で定義 */
@@ -125,46 +130,8 @@ renderForm();
    4. カードの追加・削除
    ============================================= */
 
-/**
- * フォームの入力値を読み取り、cards 配列に追加する
- * 枚数がシートの空きを超える場合は自動的にカットする
- */
-function addCard() {
-  const input  = readFormCard(); // editor.js（imgPos 含む）
-  const copies = Math.max(1, parseInt(document.getElementById('f-copies')?.value) || 1);
-
-  if (editingIndex >= 0) {
-    const c = cards[editingIndex];
-    const available = MAX - cards.reduce((s, x) => s + x.copies, 0) + c.copies;
-    Object.assign(c, input);
-    c.copies = Math.min(Math.max(1, copies), available);
-    c._saved = false;
-    editingIndex = -1;
-    currentImageData = null;
-    currentImage     = null;
-    currentImgPos    = IMG_POS_DEFAULT();
-    document.querySelector('.btn-add').textContent = 'シートに追加';
-    updateChips();
-    renderSheet();
-    renderForm();
-    showSaveToast(`「${c.name}」を更新しました`);
-    return;
-  }
-
-  const total   = cards.reduce((s, c) => s + c.copies, 0);
-  const allowed = Math.min(copies, MAX - total);
-  if (allowed <= 0) { alert(`シートが満杯です（最大 ${MAX} 枚）`); return; }
-
-  const card = { ...input, copies: allowed };
-  cards.push(card);
-  currentImageData = null;
-  currentImage     = null;
-  currentImgPos    = IMG_POS_DEFAULT();
-  updateChips();
-  renderSheet();
-  renderForm();
-  showSaveToast(`「${card.name}」をシートに追加しました（${allowed}枚）`);
-}
+/* シートへの追加は一覧パネル（copyCardToSheet）から行う。
+   フォームからの登録・更新は editor.js の saveCurrentCardToDB が担当 */
 
 /**
  * 指定インデックスのカードを配列から削除する
@@ -174,11 +141,13 @@ function addCard() {
 function removeCard(index) {
   if (editingIndex === index) {
     editingIndex = -1;
+    editingDb    = null;
     currentImageData = null;
     currentImage     = null;
     currentImgPos    = IMG_POS_DEFAULT();
-    document.querySelector('.btn-add').textContent = 'シートに追加';
+    editorDirty      = false;
     renderForm();
+    updateEditorStatus();
   } else if (editingIndex > index) {
     editingIndex--;
   }
@@ -188,9 +157,16 @@ function removeCard(index) {
 }
 
 function editCard(index) {
+  if (!confirmDiscard()) return; // 未保存入力の破棄確認（editor.js）
+
   const card = cards[index];
   editingIndex = index;
   cardType     = card.type;
+
+  // DB由来のカードなら「更新」モード、そうでなければ「新規登録」
+  editingDb = card._dbId
+    ? { dbId: card._dbId, imagePath: card._imagePath || null }
+    : null;
 
   document.querySelectorAll('.type-toggle button').forEach(b =>
     b.classList.toggle('active', b.dataset.type === card.type)
@@ -204,7 +180,6 @@ function editCard(index) {
   document.getElementById('f-cost').value    = card.cost    ?? 0;
   document.getElementById('f-effect').value  = card.effect  || '';
   document.getElementById('f-flavor').value  = card.flavor  || '';
-  document.getElementById('f-copies').value  = card.copies  || 1;
 
   if (card.type === 'monster') {
     document.getElementById('f-race').value    = card.race     || '';
@@ -226,7 +201,8 @@ function editCard(index) {
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   }
 
-  document.querySelector('.btn-add').textContent = '更新する';
+  editorDirty = false;
+  updateEditorStatus();
 
   // 編集はカード登録モードで行う
   switchMode('edit');

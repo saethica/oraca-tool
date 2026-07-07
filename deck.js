@@ -228,7 +228,7 @@ function renderDeckPanel() {
     const dirCell   = isMonster
       ? ['左','前','右'].map((label, i) => {
           const on = [card.atk_left, card.atk_front, card.atk_right][i];
-          return `<span style="color:${on ? '#c88050' : 'var(--text-muted)'}">${label}</span>`;
+          return `<span style="color:${on ? '#2563eb' : 'var(--text-muted)'}">${label}</span>`;
         }).join('')
       : dash;
     return `

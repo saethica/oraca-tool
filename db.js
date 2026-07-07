@@ -107,59 +107,6 @@ async function updateCardInDB(card) {
   return { data, error, imagePath };
 }
 
-// ─── シート上の全カードを一括保存 ──────────────
-async function saveAllCards() {
-  const btn = document.getElementById('btn-save-all');
-  if (!btn) return;
-  btn.disabled = true;
-  btn.textContent = '保存中...';
-
-  let savedCount = 0;
-  let errorCount = 0;
-  const updatedDbIds    = new Set();
-  const updatedImgPaths = new Map(); // _dbId → UPDATE後の画像パス
-
-  for (const card of cards) {
-    if (card._saved) continue;
-
-    // 同一_dbIdが既にこのバッチでUPDATE済みなら新規INSERTとして扱う
-    const isUpdate = !!card._dbId && !updatedDbIds.has(card._dbId);
-    let result;
-    if (isUpdate) {
-      result = await updateCardInDB(card);
-    } else {
-      // UPDATE済みの場合は更新後の画像パスを引き継ぐ（削除済みの古いパスを参照しないよう）
-      const inheritedPath = updatedImgPaths.get(card._dbId) ?? card._imagePath;
-      result = await saveCardToDB({ ...card, _dbId: null, _imagePath: inheritedPath });
-    }
-
-    const { data, error, imagePath } = result;
-    if (error) {
-      console.error(`カード「${card.name}」の保存失敗:`, error.message);
-      errorCount++;
-    } else {
-      if (isUpdate) {
-        updatedDbIds.add(card._dbId);
-        updatedImgPaths.set(card._dbId, imagePath);
-      }
-      card._saved     = true;
-      card._dbId      = data.id;
-      card._imagePath = imagePath ?? card._imagePath;
-      savedCount++;
-    }
-  }
-
-  updateChips();
-  btn.disabled = false;
-  btn.textContent = 'DBに保存';
-
-  if (errorCount === 0) {
-    showSaveToast(`${savedCount}枚のカードを保存しました`);
-  } else {
-    showSaveToast(`${savedCount}枚保存、${errorCount}枚失敗`, true);
-  }
-}
-
 // ─── トースト通知 ──────────────────────────────
 function showSaveToast(message, isError = false) {
   let toast = document.getElementById('save-toast');

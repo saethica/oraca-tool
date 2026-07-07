@@ -11,6 +11,12 @@
 // 現在の画面モード（'edit' | 'print'）
 let appMode = 'edit';
 
+// 編集対象のDBレコード（null = 新規登録、値あり = 更新）
+let editingDb = null; // { dbId, imagePath }
+
+// フォームに未保存の入力があるか
+let editorDirty = false;
+
 // 編集中イラストの配置（x/y はカード寸法に対する割合、s は拡大率）
 let currentImgPos = { x: 0, y: 0, s: 1 };
 
@@ -161,7 +167,7 @@ function renderForm() {
 
 /**
  * フォームの現在値からカードオブジェクトを組み立てる
- * addCard（main.js）とライブプレビューの両方で使う
+ * DB登録・更新とライブプレビューの両方で使う
  */
 function readFormCard() {
   const card = {
@@ -399,7 +405,47 @@ function setupSheetClickToEdit() {
 
 
 /* =============================================
-   単体カードをDBへ保存（スマホ・PC共通）
+   新規登録 / 更新の状態管理
+   ============================================= */
+
+/**
+ * 状態バッジと保存ボタンのラベルを現在の状態に合わせて更新する
+ */
+function updateEditorStatus() {
+  const badge = document.getElementById('editor-status');
+  const btn   = document.getElementById('btn-save-one');
+  if (badge) {
+    badge.textContent = editingDb ? 'カード更新' : '新規登録';
+    badge.classList.toggle('is-new',  !editingDb);
+    badge.classList.toggle('is-edit', !!editingDb);
+  }
+  if (btn && !btn.disabled) btn.textContent = editingDb ? '更新' : '登録';
+}
+
+// 破棄確認ダイアログ（未入力なら true を返してそのまま進む）
+function confirmDiscard() {
+  if (!editorDirty) return true;
+  return confirm('編集中の内容が保存されていません。破棄してよろしいですか？');
+}
+
+/**
+ * 新規作成: フォームを初期状態に戻す
+ */
+function newCard() {
+  if (!confirmDiscard()) return;
+  editingDb        = null;
+  editingIndex     = -1;
+  currentImageData = null;
+  currentImage     = null;
+  currentImgPos    = IMG_POS_DEFAULT();
+  editorDirty      = false;
+  renderForm();
+  updateEditorStatus();
+}
+
+
+/* =============================================
+   カードのDB登録 / 更新
    ============================================= */
 
 async function saveCurrentCardToDB() {
@@ -408,14 +454,42 @@ async function saveCurrentCardToDB() {
 
   if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
   try {
-    const { error } = await saveCardToDB(card);
-    if (error) {
-      showSaveToast(`保存失敗: ${error.message}`, true);
+    if (editingDb) {
+      // ── 既存カードの更新 ─────────────────
+      card._dbId      = editingDb.dbId;
+      card._imagePath = editingDb.imagePath;
+      const { error, imagePath } = await updateCardInDB(card);
+      if (error) {
+        showSaveToast(`更新失敗: ${error.message}`, true);
+        return;
+      }
+      editingDb.imagePath = imagePath ?? editingDb.imagePath;
+
+      // 印刷シート上の同カードにも反映
+      if (editingIndex >= 0 && cards[editingIndex]) {
+        Object.assign(cards[editingIndex], card, {
+          _saved: true, _imagePath: editingDb.imagePath,
+        });
+        updateChips();
+        renderSheet();
+      }
+      editorDirty = false;
+      showSaveToast(`「${card.name}」を更新しました`);
     } else {
-      showSaveToast(`「${card.name}」をDBに保存しました`);
+      // ── 新規登録 ─────────────────────────
+      const { data, error, imagePath } = await saveCardToDB(card);
+      if (error) {
+        showSaveToast(`登録失敗: ${error.message}`, true);
+        return;
+      }
+      // 登録後はそのカードの「更新」モードに切り替わる（連打での重複登録を防止）
+      editingDb   = { dbId: data.id, imagePath: imagePath || null };
+      editorDirty = false;
+      showSaveToast(`「${card.name}」を登録しました`);
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'DBに保存'; }
+    if (btn) { btn.disabled = false; }
+    updateEditorStatus();
   }
 }
 
@@ -428,9 +502,17 @@ async function saveCurrentCardToDB() {
   const stage = document.getElementById('editor-stage');
   if (!stage) return;
 
-  // 入力のたびにライブプレビューを更新
-  stage.addEventListener('input',  () => refreshEditorPreview());
-  stage.addEventListener('change', () => refreshEditorPreview());
+  // 入力のたびにライブプレビューを更新 + 未保存フラグを立てる
+  stage.addEventListener('input',  () => { editorDirty = true; refreshEditorPreview(); });
+  stage.addEventListener('change', () => { editorDirty = true; refreshEditorPreview(); });
+
+  // 未保存の入力があるままページを離れようとしたら確認ダイアログ
+  window.addEventListener('beforeunload', e => {
+    if (editorDirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   // フォーカス中のフィールドの引き出し線をハイライト
   stage.addEventListener('focusin', e => {
@@ -450,6 +532,7 @@ async function saveCurrentCardToDB() {
 
   setupEditorCardInteraction();
   setupSheetClickToEdit();
+  updateEditorStatus();
 
   // Webフォント読込完了後に描き直す
   if (document.fonts?.ready) {

@@ -32,19 +32,22 @@
   <div id="app-root" style="display:none">
 
     <header>
-      <h1>オラカ作成ツール</h1>
+      <div class="header-left">
+        <h1>オラカ作成ツール</h1>
 
-      <!-- 画面モード切替 -->
-      <nav class="mode-toggle" id="mode-toggle">
-        <button id="mode-btn-edit" class="active" onclick="switchMode('edit')">
-          <span class="mode-icon">✎</span>カード登録
-        </button>
-        <button id="mode-btn-print" onclick="switchMode('print')">
-          <span class="mode-icon">⎙</span>印刷
-        </button>
-      </nav>
+        <!-- 画面モード切替 -->
+        <nav class="mode-toggle" id="mode-toggle">
+          <button id="mode-btn-edit" class="active" onclick="switchMode('edit')">
+            <span class="mode-icon">✎</span>カード登録
+          </button>
+          <button id="mode-btn-print" onclick="switchMode('print')">
+            <span class="mode-icon">⎙</span>印刷
+          </button>
+        </nav>
+      </div>
 
       <div class="header-right">
+        <button class="btn-list" onclick="openDBPanel()">一覧</button>
         <span id="user-email-display" class="user-email-display"></span>
         <span id="admin-badge" class="admin-badge" style="display:none">管理者</span>
         <button class="btn-logout" id="btn-logout" style="display:none" onclick="signOut()">ログアウト</button>
@@ -64,6 +67,8 @@
             <button class="active" data-type="monster" onclick="switchType('monster', this)">モンスター</button>
             <button data-type="magic" onclick="switchType('magic', this)">魔法</button>
           </div>
+          <!-- 新規登録 / 更新 の状態表示 -->
+          <span id="editor-status" class="editor-status is-new">新規登録</span>
         </div>
 
         <div class="editor-stage" id="editor-stage">
@@ -79,18 +84,9 @@
         </div>
 
         <div class="editor-footer">
-          <div class="footer-copies">
-            <select id="f-copies">
-              <option value="1">1枚</option>
-              <option value="2">2枚</option>
-              <option value="3">3枚</option>
-            </select>
-          </div>
-          <button class="btn-add" onclick="addCard()">シートに追加</button>
-          <button class="btn-save-one" id="btn-save-one" onclick="saveCurrentCardToDB()">DBに保存</button>
+          <button class="btn-new" id="btn-new" onclick="newCard()">新規作成</button>
           <div class="editor-footer-spacer"></div>
-          <button class="btn-db-browse" onclick="openDBPanel()">カード一覧</button>
-          <button class="btn-deck" onclick="openDeckPanel()">デッキ一覧</button>
+          <button class="btn-save-one" id="btn-save-one" onclick="saveCurrentCardToDB()">登録</button>
         </div>
 
       </section>
@@ -106,10 +102,7 @@
           <div class="card-chips" id="card-chips"></div>
           <div class="preview-btn-group">
             <button class="btn-clear" onclick="clearAll()">シートをクリア</button>
-            <button class="btn-save-all"  id="btn-save-all"  onclick="saveAllCards()">DBに保存</button>
-            <button class="btn-db-browse" id="btn-db-browse" onclick="openDBPanel()">カード一覧</button>
-            <button class="btn-deck"      id="btn-deck"      onclick="openDeckPanel()">デッキ一覧</button>
-            <button class="btn-export" onclick="exportPNG()">PNG 出力</button>
+            <button class="btn-export" onclick="exportPNG()">シートを出力</button>
           </div>
         </div>
 
@@ -117,7 +110,7 @@
         <div class="canvas-area" id="canvas-area">
           <div class="empty-state" id="empty-state">
             <h3>シートが空です</h3>
-            <p>カード登録モードでカードを作成し、<br>「シートに追加」を押してください。</p>
+            <p>右上の「一覧」からカードを選び、<br>「追加」ボタンでシートに並べてください。</p>
           </div>
           <canvas id="print-sheet" title="カードをクリックすると編集できます"></canvas>
         </div>

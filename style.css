@@ -12,28 +12,26 @@
   --text: #1c1b22;
   --text-muted: #6e6b7a;
 
-  --ink: #17161d;            /* ヘッダー・濃色面 */
-  --ink-soft: rgba(240,240,245,0.75);
+  --ink: #16181f;            /* ヘッダー・濃色面 */
+  --ink-soft: rgba(240,242,248,0.75);
 
-  --accent: #4f46e5;         /* メインアクセント（インディゴ） */
-  --accent-hover: #4338ca;
-  --accent-soft: #eef0fe;
-  --accent-line: rgba(79,70,229,0.45);
+  --accent: #2563eb;         /* メインアクセント（ブルー） */
+  --accent-hover: #1d4ed8;
+  --accent-strong: #1e40af;
+  --accent-soft: #eff4fe;
+  --accent-line: rgba(37,99,235,0.45);
 
-  --green: #15803d;
-  --green-hover: #166534;
   --red: #dc2626;
-  --purple: #7c3aed;
 
-  --monster-color: #b45309;
+  --monster-color: #2563eb;
   --magic-top: #2563eb;
-  --magic-bottom: #be185d;
+  --magic-bottom: #1e40af;
 
   --radius: 10px;
   --radius-sm: 8px;
   --shadow: 0 1px 3px rgba(20,20,30,0.06), 0 4px 16px rgba(20,20,30,0.06);
   --shadow-card: 0 12px 40px rgba(20,20,30,0.18);
-  --focus-ring: 0 0 0 3px rgba(79,70,229,0.18);
+  --focus-ring: 0 0 0 3px rgba(37,99,235,0.18);
 }
 
 /* --- リセット --- */
@@ -94,6 +92,14 @@ header h1 {
   color: #f2f0fa;
   letter-spacing: 0.14em;
   white-space: nowrap;
+}
+
+/* ヘッダー左側（タイトル + モード切替） */
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
 }
 
 header .header-right {
@@ -159,8 +165,32 @@ header .header-right {
 .edit-topbar {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 14px;
   padding: 14px 20px 0;
   flex-shrink: 0;
+}
+
+/* 新規登録 / 更新 の状態バッジ */
+.editor-status {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 6px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.editor-status.is-new {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1.5px solid var(--accent-line);
+}
+.editor-status.is-edit {
+  background: var(--accent);
+  color: #fff;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 2px 10px rgba(37,99,235,0.3);
 }
 
 /* --- タブ切り替え（モンスター/魔法） --- */
@@ -187,14 +217,10 @@ header .header-right {
   transition: background 0.2s, color 0.2s;
 }
 
-.type-toggle button.active[data-type="monster"] {
-  color: #fff;
-  background: var(--monster-color);
-}
-
+.type-toggle button.active[data-type="monster"],
 .type-toggle button.active[data-type="magic"] {
   color: #fff;
-  background: var(--magic-top);
+  background: var(--accent);
 }
 
 /* --- エディタステージ（設計図エリア） --- */
@@ -533,17 +559,15 @@ input[type="file"]::file-selector-button:hover {
   border-radius: 999px;
 }
 .badge-top    { background: #dbeafe; color: var(--magic-top); }
-.badge-bottom { background: #fce7f3; color: var(--magic-bottom); }
+.badge-bottom { background: #dbeafe; color: var(--magic-bottom); }
 
 /* =============================================
    ボタン（共通）
    ============================================= */
 .btn-add,
 .btn-save-one,
-.btn-save-all,
+.btn-new,
 .btn-export,
-.btn-db-browse,
-.btn-deck,
 .btn-clear,
 .btn-cancel {
   border-radius: var(--radius-sm);
@@ -558,48 +582,35 @@ input[type="file"]::file-selector-button:hover {
 }
 .btn-add:active,
 .btn-save-one:active,
-.btn-save-all:active,
 .btn-export:active { transform: scale(0.97); }
 
-.btn-add {
+.btn-add,
+.btn-save-one {
   background: var(--accent);
   border: none;
   color: #fff;
-  box-shadow: 0 2px 10px rgba(79,70,229,0.3);
+  box-shadow: 0 2px 10px rgba(37,99,235,0.3);
 }
-.btn-add:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-add:hover,
+.btn-save-one:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-save-one:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
-.btn-save-one,
-.btn-save-all {
-  background: var(--green);
-  border: none;
-  color: #fff;
+.btn-save-one { min-width: 130px; }
+
+.btn-new {
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text);
 }
-.btn-save-one:hover,
-.btn-save-all:hover { background: var(--green-hover); transform: translateY(-1px); }
-.btn-save-one:disabled,
-.btn-save-all:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.btn-new:hover { border-color: var(--accent); color: var(--accent); }
 
 .btn-export {
-  background: var(--ink);
+  background: var(--accent);
   border: none;
   color: #fff;
+  box-shadow: 0 2px 10px rgba(37,99,235,0.3);
 }
-.btn-export:hover { background: #2c2a36; transform: translateY(-1px); }
-
-.btn-db-browse {
-  background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text);
-}
-.btn-db-browse:hover { border-color: var(--accent); color: var(--accent); }
-
-.btn-deck {
-  background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text);
-}
-.btn-deck:hover { border-color: var(--purple); color: var(--purple); }
+.btn-export:hover { background: var(--accent-hover); transform: translateY(-1px); }
 
 .btn-clear,
 .btn-cancel {
@@ -609,6 +620,21 @@ input[type="file"]::file-selector-button:hover {
 }
 .btn-clear:hover,
 .btn-cancel:hover { border-color: var(--red); color: var(--red); }
+
+/* 一覧ボタン（ヘッダー内） */
+.btn-list {
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 7px 20px;
+  transition: background 0.2s, transform 0.15s;
+}
+.btn-list:hover { background: var(--accent-hover); transform: translateY(-1px); }
 
 /* ログアウトボタン（ヘッダー内） */
 .btn-logout {
@@ -1062,7 +1088,8 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .db-panel-preview {
-  width: var(--preview-width, 360px);
+  /* 一覧のカラムが見切れないよう画面幅に応じて縮む */
+  width: clamp(220px, 24vw, var(--preview-width, 360px));
   flex-shrink: 0;
   border-left: 1px solid var(--border);
   background:
@@ -1211,9 +1238,9 @@ input[type="file"]::file-selector-button:hover {
 
 .btn-deck-add {
   background: transparent;
-  border: 1px solid var(--purple);
+  border: 1px solid var(--accent);
   border-radius: 999px;
-  color: var(--purple);
+  color: var(--accent);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
@@ -1223,7 +1250,7 @@ input[type="file"]::file-selector-button:hover {
   transition: all 0.2s;
   white-space: nowrap;
 }
-.btn-deck-add:hover { background: var(--purple); color: #fff; }
+.btn-deck-add:hover { background: var(--accent); color: #fff; }
 
 .btn-db-delete {
   background: transparent;
@@ -1306,7 +1333,7 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .btn-deck-export {
-  background: var(--green);
+  background: var(--accent);
   border: none;
   border-radius: 999px;
   color: #fff;
@@ -1319,7 +1346,7 @@ input[type="file"]::file-selector-button:hover {
   transition: background 0.2s, transform 0.15s;
   white-space: nowrap;
 }
-.btn-deck-export:hover    { background: var(--green-hover); transform: translateY(-1px); }
+.btn-deck-export:hover    { background: var(--accent-hover); transform: translateY(-1px); }
 .btn-deck-export:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
 .btn-deck-delete {
@@ -1455,7 +1482,7 @@ input[type="file"]::file-selector-button:hover {
 /* 保存済みバッジ */
 .chip-saved {
   font-size: 10px;
-  color: var(--green);
+  color: var(--accent);
   font-weight: 700;
 }
 
@@ -1498,13 +1525,13 @@ input[type="file"]::file-selector-button:hover {
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
-  background: #b8860b;
-  color: #fff8e8;
+  background: var(--accent-strong);
+  color: #eff4fe;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   border-radius: 999px;
-  border: 1px solid #d4a017;
+  border: 1px solid var(--accent);
 }
 
 /* スクロールバー（Webkit） */
@@ -1554,14 +1581,12 @@ input[type="file"]::file-selector-button:hover {
   .type-toggle button { flex: 1; padding: 9px 0; }
 
   .editor-footer {
-    flex-wrap: wrap;
     gap: 8px;
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   }
-  /* シート追加は印刷用の機能なのでスマホでは非表示 */
-  .editor-footer .footer-copies,
-  .editor-footer .btn-add { display: none; }
   .editor-footer .btn-save-one { flex: 1; padding: 12px; font-size: 13.5px; }
+  .btn-list { padding: 6px 14px; font-size: 11px; }
+  .edit-topbar { flex-wrap: wrap; }
 
   /* パネルは全画面表示 */
   .db-panel,
