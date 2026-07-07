@@ -381,23 +381,6 @@ header .header-right {
 
 .editor-footer-spacer { flex: 1; }
 
-.footer-copies select {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-  padding: 9px 10px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.footer-copies select:focus {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
 /* =============================================
    入力コントロール（共通）
    ============================================= */
@@ -1315,14 +1298,6 @@ input[type="file"]::file-selector-button:hover {
   margin-bottom: 0;
 }
 
-.deck-name {
-  font-family: 'Shippori Mincho', serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  flex: 1;
-}
-
 .deck-count {
   font-size: 11px;
   color: var(--text-muted);
@@ -1363,13 +1338,6 @@ input[type="file"]::file-selector-button:hover {
   white-space: nowrap;
 }
 .btn-deck-delete:hover { background: var(--red); color: #fff; }
-
-.deck-empty {
-  color: var(--text-muted);
-  font-size: 12px;
-  padding: 16px;
-  text-align: center;
-}
 
 .deck-loading {
   color: var(--text-muted);

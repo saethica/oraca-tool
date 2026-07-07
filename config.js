@@ -99,23 +99,3 @@ const SVG_SHAPE_STROKE_WIDTH = 0.2;        // 縁取り幅（mm）（0=無効）
 // フッターボタンの不透明度
 const FOOT_BTN_ON_ALPHA  = 0.9;
 const FOOT_BTN_OFF_ALPHA = 0.6;
-
-// カード種別ごとの固定テーマ色
-const CARD_THEMES = {
-  monster: {
-    nameText:   '#1a1b29',
-    labelText:  '#1a1b29',
-    textColor:  '#1a1b29',
-    flavorText: '#1a1b29',
-  },
-  magic: {
-    nameText:   '#1a1b29',
-    labelText:  '#1a1b29',
-  },
-  anima: {
-    nameText:   '#1a1b29',
-    labelText:  '#1a1b29',
-    textColor:  '#1a1b29',
-    flavorText: '#1a1b29',
-  },
-};

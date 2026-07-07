@@ -60,20 +60,21 @@ let currentImage     = null;
 
 
 /* =============================================
-   2b. カード枠描画
+   2b. 描画定数
    ============================================= */
 
-function drawCardBorder(ctx, W, H, color, b) {
-  ctx.save();
-  roundRect(ctx, 0, 0, W, H, 12);
-  ctx.clip();
-  ctx.fillStyle = color;
-  if (b.top)    ctx.fillRect(0, 0, W, b.top);
-  if (b.bottom) ctx.fillRect(0, H - b.bottom, W, b.bottom);
-  if (b.left)   ctx.fillRect(0, 0, b.left, H);
-  if (b.right)  ctx.fillRect(W - b.right, 0, b.right, H);
-  ctx.restore();
-}
+// カードの角丸半径（px）
+const CARD_RADIUS = 12;
+
+// カード名・テーマの最大幅を計算するときの左右余白（px）
+const NAME_MAX_W_PAD = 72;
+
+// 画面プレビューの表示上限（px / 倍率）
+const PREVIEW_SHEET_MAX_W  = 860;
+const PREVIEW_SHEET_MAX_SCALE = 2.2;
+
+// PNG出力の倍率（150dpi → 300dpi）
+const EXPORT_SCALE = 2;
 
 
 /* =============================================
@@ -107,8 +108,25 @@ function switchType(type, btn) {
 
 /* renderForm は editor.js（カード登録モード）で定義 */
 
+// アップロード可能なイラストの上限サイズ（MB）
+const MAX_IMAGE_MB = 20;
+
 function previewImage(input) {
   if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+
+  // 入力検証: 画像ファイル以外・過大サイズは受け付けない
+  if (!file.type.startsWith('image/')) {
+    showSaveToast('画像ファイルを選択してください', true);
+    input.value = '';
+    return;
+  }
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+    showSaveToast(`画像サイズは${MAX_IMAGE_MB}MB以下にしてください`, true);
+    input.value = '';
+    return;
+  }
+
   const reader = new FileReader();
   reader.onload = e => {
     currentImageData = e.target.result;
@@ -119,7 +137,7 @@ function previewImage(input) {
     const preview = document.getElementById('f-image-preview');
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   };
-  reader.readAsDataURL(input.files[0]);
+  reader.readAsDataURL(file);
 }
 
 // ページ読み込み時にフォームを初期描画
@@ -237,7 +255,7 @@ function updateChips() {
   chipsEl.innerHTML = cards.map((card, i) => `
     <div class="card-chip">
       <span class="chip-type ${card.type}">${card.type === 'monster' ? 'M' : 'S'}</span>
-      <span>${card.name}</span>
+      <span>${escapeHtml(card.name)}</span>
       <span style="color:var(--text-muted)">x${card.copies}</span>
       ${card._saved ? '<span class="chip-saved" title="DB保存済み">✓</span>' : ''}
       <button class="btn-edit" onclick="editCard(${i})"   title="編集">✏</button>
@@ -341,23 +359,6 @@ function truncateName(ctx, name, maxW) {
   return nm.length < name.length ? nm + '…' : nm;
 }
 
-// ─── テクスチャキャッシュ ────────────────────
-let cardTexture = null;
-
-async function loadCardTexture() {
-  await new Promise(resolve => {
-    const img = new Image();
-    img.onload  = () => { cardTexture = img; resolve(); };
-    img.onerror = () => { console.warn('テクスチャ読込失敗'); resolve(); };
-    img.src = 'card-design/texture.jpg';
-  });
-  renderSheet();
-  refreshEditorPreview();
-}
-
-// オフスクリーンcanvasをキャッシュ（描画ごとのDOM生成を避ける）
-let _offCanvas = null, _offCtx = null;
-
 // SVG要素 (<path>/<rect>/<circle>) を Path2D に変換する
 function svgElToPath2D(el) {
   if (el.localName === 'path') {
@@ -438,83 +439,6 @@ function extractSvgPaths(el) {
   return result;
 }
 
-function drawSvgWithTexture(ctx, W, H, svgImg) {
-  if (!svgImg) return;
-  ctx.globalAlpha = SVG_ALPHA;
-  ctx.drawImage(svgImg, 0, 0, W, H);
-  ctx.globalAlpha = 1;
-  if (!cardTexture || !cardTexture.complete) return;
-
-  if (!_offCanvas) {
-    _offCanvas = document.createElement('canvas');
-    _offCtx    = _offCanvas.getContext('2d');
-  }
-  _offCanvas.width  = W;
-  _offCanvas.height = H;
-
-  // destination-in: テクスチャをSVGの不透明領域のみ残す
-  _offCtx.drawImage(cardTexture, 0, 0, W, H);
-  _offCtx.globalCompositeOperation = 'destination-in';
-  _offCtx.drawImage(svgImg, 0, 0, W, H);
-
-  ctx.globalCompositeOperation = TEXTURE_BLEND;
-  ctx.globalAlpha = TEXTURE_ALPHA;
-  ctx.drawImage(_offCanvas, 0, 0, W, H);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
-}
-
-loadCardTexture();
-
-// ─── SVGテンプレートキャッシュ ───────────────
-// 各カード種別のSVGファイルを読み込み、グラデーション形状だけ抜き出して
-// ImageBitmapとしてキャッシュする。描画時に drawImage でオーバーレイする。
-const cardSvgTemplates = {};
-
-async function loadCardSvgTemplates() {
-  // カードがA4ページ上に置かれた位置からカード範囲だけを切り出すviewBox
-  const defs = {
-    monster: { file: 'card-design/通常モンスター.html', viewBox: '11.115 19.320 187.775 266.627' },
-    anima:   { file: 'card-design/神獣モンスター.html', viewBox: '10.760 19.276 187.775 266.627' },
-    magic:   { file: 'card-design/魔法.html',           viewBox: '10.984 21.410 187.775 266.627' },
-  };
-
-  for (const [type, { file, viewBox }] of Object.entries(defs)) {
-    try {
-      const html = await (await fetch(file)).text();
-      // text/html でパースすると xlink 名前空間が壊れて linearGradient 参照が切れるため、
-      // SVG 文字列を取り出してから image/svg+xml として XML パースする
-      const svgStart = html.indexOf('<svg');
-      const svgEnd   = html.lastIndexOf('</svg>') + 6;
-      if (svgStart < 0 || svgEnd < 6) continue;
-      const svgStr = html.slice(svgStart, svgEnd);
-      const svgDoc = new DOMParser().parseFromString(svgStr, 'image/svg+xml');
-      const svg    = svgDoc.documentElement;
-
-      // カード領域だけに切り出す
-      svg.setAttribute('viewBox', viewBox);
-      svg.removeAttribute('width');
-      svg.removeAttribute('height');
-
-      const blob = new Blob([new XMLSerializer().serializeToString(svgDoc)], { type: 'image/svg+xml' });
-      const url  = URL.createObjectURL(blob);
-      await new Promise(resolve => {
-        const img = new Image();
-        img.onload  = () => { cardSvgTemplates[type] = img; URL.revokeObjectURL(url); resolve(); };
-        img.onerror = () => { console.warn(`SVGテンプレート読込失敗: ${type}`); URL.revokeObjectURL(url); resolve(); };
-        img.src = url;
-      });
-    } catch (e) {
-      console.warn(`SVGテンプレート読込エラー (${type}):`, e);
-    }
-  }
-  renderSheet();
-  refreshEditorPreview();
-}
-
-// ページ読み込み時にSVGテンプレートをキャッシュ
-loadCardSvgTemplates();
-
 // ─── SVGパーツキャッシュ ─────────────────────────
 const monsterParts = {};
 const animaParts   = {};
@@ -556,17 +480,14 @@ async function loadSvgParts(file, partsConfig, target) {
 async function loadAllSvgParts() {
   await Promise.all([
     loadSvgParts('card-design/通常モンスター.svg', [
-      { key: 'behind',   hide: ['path3', 'g1', 'path2-8', 'rect2-2'] },
       { key: 'pathMain', hide: ['rect1', 'g1'],                        pathIds: ['path3', 'path2-8', 'rect2-2'] },
       { key: 'fb',       hide: ['rect1', 'path3', 'path2-8', 'rect2-2'], pathIds: ['g1'] },
     ], monsterParts),
     loadSvgParts('card-design/神獣モンスター.svg', [
-      { key: 'behind',   hide: ['g3', 'g1-2', 'path2-8-9', 'rect2-2-2'] },
       { key: 'pathMain', hide: ['rect1', 'g1-2'],                          pathIds: ['g3', 'path2-8-9', 'rect2-2-2'] },
       { key: 'fb',       hide: ['rect1', 'g3', 'path2-8-9', 'rect2-2-2'],  pathIds: ['g1-2'] },
     ], animaParts),
     loadSvgParts('card-design/魔法.svg', [
-      { key: 'behind',   hide: ['g3', 'path2-8-9-3'] },
       { key: 'pathMain', hide: ['rect1'],               pathIds: ['g3', 'path2-8-9-3'] },
     ], magicParts),
   ]);
@@ -584,14 +505,13 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.save();
   ctx.translate(x, y);
 
-  const theme = card.animaFlg ? CARD_THEMES.anima : CARD_THEMES.monster;
   const parts = card.animaFlg ? animaParts : monsterParts;
   const tp    = TEXT_POS.monster;
   const px    = v => Math.round(v * MM);
 
-  // ── 1. 背景(behind) + イラスト ─────────────────
+  // ── 1. 背景 + イラスト ─────────────────────────
   ctx.save();
-  roundRect(ctx, 0, 0, W, H, 12);
+  roundRect(ctx, 0, 0, W, H, CARD_RADIUS);
   ctx.clip();
 
   ctx.fillStyle = '#a07c7a';
@@ -638,13 +558,13 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign     = 'center';
   ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - NAME_MAX_W_PAD), px(tp.name.x), px(tp.name.y));
   ctx.letterSpacing = '0px';
 
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), px(tp.race.x), px(tp.race.y));
+  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - NAME_MAX_W_PAD), px(tp.race.x), px(tp.race.y));
 
   ctx.lineWidth = FONT_SIZE.atk * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.atk}px '${FONT_FAMILY}', serif`;
@@ -712,12 +632,11 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.save();
   ctx.translate(x, y);
 
-  const theme = CARD_THEMES.magic;
-  const tp    = TEXT_POS.magic;
-  const px    = v => Math.round(v * MM);
+  const tp = TEXT_POS.magic;
+  const px = v => Math.round(v * MM);
 
   ctx.save();
-  roundRect(ctx, 0, 0, W, H, 12);
+  roundRect(ctx, 0, 0, W, H, CARD_RADIUS);
   ctx.clip();
 
   ctx.fillStyle = '#869d9e';
@@ -764,14 +683,14 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign     = 'center';
   ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - 72), px(tp.name.x), px(tp.name.y));
+  fillTextOutlined(ctx, truncateName(ctx, card.name, W - NAME_MAX_W_PAD), px(tp.name.x), px(tp.name.y));
   ctx.letterSpacing = '0px';
 
   // テーマ（中央）
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - 72), px(tp.race.x), px(tp.race.y));
+  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - NAME_MAX_W_PAD), px(tp.race.x), px(tp.race.y));
 
   // ボックス1: 魔法効果
   ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
@@ -853,7 +772,7 @@ function renderSheet() {
   canvas.style.display  = 'block';
 
   // プレビュー用スケール（画面幅に合わせて縮小）
-  const scale = Math.min(2.2, 860 / A4W);
+  const scale = Math.min(PREVIEW_SHEET_MAX_SCALE, PREVIEW_SHEET_MAX_W / A4W);
   canvas.width  = Math.round(A4W * scale);
   canvas.height = Math.round(A4H * scale);
 
@@ -902,6 +821,24 @@ function renderSheet() {
  * シートを高解像度（300dpi相当）でレンダリングし、PNGとしてダウンロードする
  * 非表示の #render-canvas に描画してから a タグでダウンロードする
  */
+/**
+ * Canvas を PNG としてダウンロードする（toBlob 使用でメモリ効率が良い）
+ */
+function downloadCanvasPNG(canvas, filename) {
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) { resolve(false); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href     = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      resolve(true);
+    }, 'image/png');
+  });
+}
+
 function exportPNG() {
   const all = expandCards();
   if (all.length === 0) {
@@ -910,7 +847,7 @@ function exportPNG() {
   }
 
   // 出力倍率（150dpi → 300dpi = 2倍）
-  const EX = 2;
+  const EX = EXPORT_SCALE;
 
   const eW   = A4W * EX;
   const eH   = A4H * EX;
@@ -964,11 +901,7 @@ function exportPNG() {
   ctx.textBaseline = 'bottom';
   ctx.fillText(`オラカ作成ツール — ${all.length}枚 / 63×88mm / 300dpi`, eMAR, eH - 6);
 
-  // a タグを動的生成してクリック → ダウンロード
-  const a = document.createElement('a');
-  a.download = `oraka-sheet-${Date.now()}.png`;
-  a.href     = canvas.toDataURL('image/png');
-  a.click();
+  downloadCanvasPNG(canvas, `oraka-sheet-${Date.now()}.png`);
 }
 
 

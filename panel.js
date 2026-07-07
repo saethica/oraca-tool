@@ -34,7 +34,7 @@ async function openDBPanel() {
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
-      `<tr><td colspan="${loadingCols}" class="db-loading" style="color:#c0392b">取得失敗: ${error.message}</td></tr>`;
+      `<tr><td colspan="${loadingCols}" class="db-loading" style="color:#c0392b">取得失敗: ${escapeHtml(error.message)}</td></tr>`;
     return;
   }
   dbCards = data || [];
@@ -209,8 +209,10 @@ function makeTableResizable(tableEl, storageKey) {
   const headers = Array.from(tableEl.querySelectorAll('thead th'));
   if (headers.length === 0) return;
 
-  // 保存済み幅を復元 or 現在の幅を確定
-  const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  // 保存済み幅を復元 or 現在の幅を確定（壊れたデータは無視）
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch {}
+  if (!Array.isArray(saved)) saved = null;
   tableEl.style.tableLayout = 'fixed';
 
   headers.forEach((th, i) => {
@@ -240,8 +242,10 @@ function makeTableResizable(tableEl, storageKey) {
         handle.classList.remove('dragging');
         document.body.style.cursor    = '';
         document.body.style.userSelect = '';
-        localStorage.setItem(storageKey,
-          JSON.stringify(headers.map(h => h.offsetWidth)));
+        try {
+          localStorage.setItem(storageKey,
+            JSON.stringify(headers.map(h => h.offsetWidth)));
+        } catch {}
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup',   onUp);
       };
@@ -262,7 +266,8 @@ function sortIndicator(col) {
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
 }
 
 // ─── ホバー時のプレビュー描画 ─────────────────

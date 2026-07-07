@@ -31,5 +31,5 @@ description: このリポジトリ（静的サイト + Supabase）の動作確�
 
 ## 既知の無害なエラー
 
-- `card-design/*.html` の 404 ×3（loadCardSvgTemplates が参照するがリポジトリに存在しない。
-  フォールバックの SVG パーツ描画が使われるため実害なし・リニューアル以前からの挙動）
+- なし（かつて存在した `card-design/*.html` の 404 は、未使用の loadCardSvgTemplates
+  ごと削除済み。コンソールにエラーが出たら新規の問題として扱うこと）

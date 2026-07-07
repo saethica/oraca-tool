@@ -22,6 +22,14 @@ let currentImgPos = { x: 0, y: 0, s: 1 };
 
 const IMG_POS_DEFAULT = () => ({ x: 0, y: 0, s: 1 });
 
+// ─── エディタ定数 ─────────────────────────────
+const EDITOR_PREVIEW_SCALE = 2;      // ライブプレビューの描画倍率（高解像度化）
+const IMG_ZOOM_MIN  = 0.3;           // イラスト拡縮の下限
+const IMG_ZOOM_MAX  = 4;             // イラスト拡縮の上限
+const IMG_ZOOM_STEP = 1.08;          // ホイール1ノッチあたりの倍率
+const MOBILE_BREAKPOINT_PX = 900;    // style.css の @media (max-width) と揃えること
+const LINE_BEND_RATIO = 0.42;        // 引き出し線の折れ位置（始点→終点の割合）
+
 // 各フィールドの引き出し線がカード上のどこを指すか（カード幅・高さに対する割合）
 const EDITOR_ANCHORS = {
   monster: {
@@ -200,11 +208,23 @@ function readFormCard() {
    ライブプレビュー描画
    ============================================= */
 
+// rAF でスロットリング（連続入力・ドラッグ中でも1フレーム1回だけ描画）
+let _previewQueued = false;
+
 function refreshEditorPreview() {
+  if (_previewQueued) return;
+  _previewQueued = true;
+  requestAnimationFrame(() => {
+    _previewQueued = false;
+    renderEditorCard();
+  });
+}
+
+function renderEditorCard() {
   const canvas = document.getElementById('editor-card');
   if (!canvas) return;
 
-  const S = 2; // 高解像度描画倍率
+  const S = EDITOR_PREVIEW_SCALE;
   canvas.width  = CW * S;
   canvas.height = CH * S;
 
@@ -232,7 +252,7 @@ function updateEditorLines() {
   if (!svg || !stage || !cardEl) return;
 
   // モバイルでは縦積みレイアウトになるため線は描かない
-  if (window.matchMedia('(max-width: 900px)').matches) {
+  if (window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`).matches) {
     svg.innerHTML = '';
     return;
   }
@@ -270,7 +290,7 @@ function updateEditorLines() {
     const ey = cr.top  + a[1] * cr.height + oy;
 
     // カギ折れ線（水平 → 垂直 → 水平）
-    const bend = sx + (ex - sx) * 0.42;
+    const bend = sx + (ex - sx) * LINE_BEND_RATIO;
     html += `
       <path class="ed-line" data-for="${key}"
             d="M ${sx} ${sy} L ${bend} ${sy} L ${bend} ${ey} L ${ex} ${ey}"/>
@@ -328,8 +348,8 @@ function setupEditorCardInteraction() {
   canvas.addEventListener('wheel', e => {
     if (!currentImage) return;
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
-    currentImgPos.s = Math.min(4, Math.max(0.3, currentImgPos.s * factor));
+    const factor = e.deltaY < 0 ? IMG_ZOOM_STEP : 1 / IMG_ZOOM_STEP;
+    currentImgPos.s = Math.min(IMG_ZOOM_MAX, Math.max(IMG_ZOOM_MIN, currentImgPos.s * factor));
     refreshEditorPreview();
   }, { passive: false });
 

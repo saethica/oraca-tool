@@ -59,7 +59,7 @@ async function openDeckPanel() {
 
   if (deckErr) {
     document.getElementById('deck-panel-body').innerHTML =
-      `<div class="deck-loading" style="color:#c0392b">取得失敗: ${deckErr.message}</div>`;
+      `<div class="deck-loading" style="color:#c0392b">取得失敗: ${escapeHtml(deckErr.message)}</div>`;
     return;
   }
 
@@ -201,7 +201,6 @@ function renderDeckPanel() {
   const total   = allItems.reduce((s, i) => s + (i.copies ?? 1), 0);
   const shown   = sorted.reduce((s, i) => s + (i.copies ?? 1), 0);
   const countLabel = shown < total ? `${shown} / ${total}枚` : `${total}枚`;
-  const nameEsc = escapeHtml(deck.name).replace(/'/g, "\\'");
 
   const colDefs = [
     { key: 'class', label: '種別',    width: '44px' },
@@ -255,7 +254,7 @@ function renderDeckPanel() {
     <div class="deck-section-header">
       <span class="deck-count">${countLabel}</span>
       <button id="btn-deck-export" class="btn-deck-export" onclick="exportDeckPNG()">PNG出力</button>
-      <button class="btn-deck-delete" onclick="deleteDeck('${deck.id}','${nameEsc}')">デッキ削除</button>
+      <button class="btn-deck-delete" onclick="deleteDeck('${deck.id}')">デッキ削除</button>
     </div>
     ${sorted.length > 0
       ? `<table class="db-table">
@@ -427,7 +426,7 @@ async function exportDeckPNG() {
     });
 
     // 複数ページ対応
-    const EX   = 2;
+    const EX   = EXPORT_SCALE;
     const eW   = A4W * EX, eH   = A4H * EX;
     const eCW  = CW  * EX, eCH  = CH  * EX;
     const eMAR = MAR * EX, eGAP = GAP * EX;
@@ -435,7 +434,9 @@ async function exportDeckPNG() {
     const canvas    = document.getElementById('render-canvas');
     canvas.width    = eW;
     canvas.height   = eH;
-    const deckName  = deckList.find(d => d.id === selectedDeckId)?.name || 'deck';
+    // ファイル名に使えない文字を除去
+    const deckName  = (deckList.find(d => d.id === selectedDeckId)?.name || 'deck')
+      .replace(/[\\/:*?"<>|]/g, '_');
     const pageCount = Math.ceil(localCards.length / MAX);
     const ts        = Date.now();
 
@@ -475,12 +476,7 @@ async function exportDeckPNG() {
       ctx.fillText(`オラカ作成ツール — ${localCards.length}枚 / 63×88mm / 300dpi${pageLabel}`, eMAR, eH - 6);
 
       const suffix = pageCount > 1 ? `-p${page + 1}` : '';
-      const a = document.createElement('a');
-      a.download = `oraka-deck-${deckName}${suffix}-${ts}.png`;
-      a.href     = canvas.toDataURL('image/png');
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      await downloadCanvasPNG(canvas, `oraka-deck-${deckName}${suffix}-${ts}.png`);
 
       // ブラウザのダウンロード制限を避けるため少し待機
       if (page < pageCount - 1) await new Promise(r => setTimeout(r, 300));
@@ -498,7 +494,8 @@ async function removeCardFromDeck(deckCardId) {
 }
 
 // ─── デッキを削除 ─────────────────────────────
-async function deleteDeck(deckId, deckName) {
+async function deleteDeck(deckId) {
+  const deckName = deckList.find(d => d.id === deckId)?.name || '';
   if (!confirm(`デッキ「${deckName}」を削除しますか？\nカード本体はDBから削除されません。`)) return;
   const { error } = await sb.from(DECK_TABLE).delete().eq('id', deckId);
   if (error) { alert(`削除失敗: ${error.message}`); return; }
