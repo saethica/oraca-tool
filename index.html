@@ -176,6 +176,7 @@
         <select id="deck-selector" class="deck-selector" onchange="onDeckSelectorChange()">
           <option value="">（デッキなし）</option>
         </select>
+        <button class="btn-deck-rename" title="デッキ名を変更" onclick="renameDeck()">✎ 名前変更</button>
         <div class="deck-filter-divider"></div>
         <input type="text" id="deck-filter-name" class="db-filter-input"
                placeholder="カード名で検索..." oninput="applyDeckFilter()">
@@ -195,6 +196,60 @@
           <p class="db-preview-hint" id="deck-preview-hint">カードにカーソルを合わせるとプレビューが表示されます</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- デッキシミュレートパネル -->
+  <div id="sim-panel" class="sim-panel-overlay" style="display:none"
+       onclick="handleSimOverlayClick(event)">
+    <div class="sim-panel">
+      <div class="db-panel-header">
+        <span class="db-panel-title">デッキシミュレート <span id="sim-deck-name" class="db-panel-count"></span></span>
+        <button class="db-panel-close" onclick="closeSimPanel()">✕</button>
+      </div>
+      <div class="sim-controls">
+        <label class="sim-count-label">枚数
+          <input type="text" id="sim-draw-count" class="sim-count-input" value="5"
+                 inputmode="numeric" maxlength="3"
+                 oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+                 onkeydown="if(event.key==='Enter')simRedraw()">
+        </label>
+        <button class="btn-sim-draw" onclick="simRedraw()">引き直す</button>
+        <button class="btn-sim-draw-one" onclick="simDrawOne()">1枚ドロー</button>
+        <button class="btn-sim-close" onclick="closeSimPanel()">閉じる</button>
+      </div>
+      <div class="sim-body">
+        <div class="sim-main">
+          <div id="sim-deck-row" class="sim-deck-row"></div>
+          <div id="sim-hand" class="sim-hand"></div>
+        </div>
+        <div class="sim-anima-pane" id="sim-anima-pane" style="display:none">
+          <div class="sim-anima-title">神獣</div>
+          <div id="sim-anima" class="sim-anima-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- デッキ分析パネル -->
+  <div id="analysis-panel" class="analysis-panel-overlay" style="display:none"
+       onclick="handleAnalysisOverlayClick(event)">
+    <div class="analysis-panel">
+      <div class="db-panel-header">
+        <span class="db-panel-title">デッキ分析 <span id="analysis-deck-name" class="db-panel-count"></span></span>
+        <button class="db-panel-close" onclick="closeAnalysisPanel()">✕</button>
+      </div>
+      <div class="analysis-tabs">
+        <button class="db-filter-btn analysis-tab active" data-tab="cost"
+                onclick="setAnalysisTab('cost',this)">コスト分布</button>
+        <button class="db-filter-btn analysis-tab" data-tab="power"
+                onclick="setAnalysisTab('power',this)">パワー分布</button>
+        <button class="db-filter-btn analysis-tab" data-tab="type"
+                onclick="setAnalysisTab('type',this)">タイプ比率</button>
+        <button class="db-filter-btn analysis-tab" data-tab="theme"
+                onclick="setAnalysisTab('theme',this)">テーマ内訳</button>
+      </div>
+      <div id="analysis-body" class="analysis-body"></div>
     </div>
   </div>
 

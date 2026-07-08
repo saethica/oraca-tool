@@ -212,13 +212,27 @@ function makeTableResizable(tableEl, storageKey) {
   // 保存済み幅を復元 or 現在の幅を確定（壊れたデータは無視）
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch {}
-  if (!Array.isArray(saved)) saved = null;
+  if (!Array.isArray(saved) || saved.length !== headers.length) saved = null;
+
+  // 列幅は JS 側の配列で一元管理する（Excel方式）。
+  // DOM の offsetWidth を読み戻すと、テーブル幅確定前の
+  // 再配分された値を拾って他列が連動してしまうため。
+  const widths = headers.map((th, i) => {
+    const w = saved?.[i];
+    return (typeof w === 'number' && w >= 36) ? w : th.offsetWidth;
+  });
+
+  const applyWidths = () => {
+    headers.forEach((th, i) => { th.style.width = widths[i] + 'px'; });
+    // テーブル幅 = 列幅の合計。1列を広げてもテーブル全体が
+    // 伸びるだけで、他列の幅は固定されたまま動かない。
+    tableEl.style.width = widths.reduce((s, w) => s + w, 0) + 'px';
+  };
   tableEl.style.tableLayout = 'fixed';
+  tableEl.style.minWidth    = '0';
+  applyWidths();
 
   headers.forEach((th, i) => {
-    const w = saved?.[i] ?? th.offsetWidth;
-    if (w > 0) th.style.width = w + 'px';
-
     // 既存ハンドルを除去して再追加
     th.querySelector('.col-resize-handle')?.remove();
     const handle = document.createElement('div');
@@ -230,21 +244,21 @@ function makeTableResizable(tableEl, storageKey) {
       e.preventDefault();
       e.stopPropagation();
       startX = e.pageX;
-      startW = th.offsetWidth;
+      startW = widths[i];
       handle.classList.add('dragging');
       document.body.style.cursor    = 'col-resize';
       document.body.style.userSelect = 'none';
 
       const onMove = e => {
-        th.style.width = Math.max(36, startW + e.pageX - startX) + 'px';
+        widths[i] = Math.max(36, startW + e.pageX - startX);
+        applyWidths();
       };
       const onUp = () => {
         handle.classList.remove('dragging');
         document.body.style.cursor    = '';
         document.body.style.userSelect = '';
         try {
-          localStorage.setItem(storageKey,
-            JSON.stringify(headers.map(h => h.offsetWidth)));
+          localStorage.setItem(storageKey, JSON.stringify(widths));
         } catch {}
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup',   onUp);

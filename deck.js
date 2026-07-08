@@ -218,7 +218,7 @@ function renderDeckPanel() {
          ${c.label}${deckSortIndicator(c.key)}
        </th>`
   ).join('') +
-    '<th class="db-th db-td-center" style="width:48px">枚数</th>' +
+    '<th class="db-th db-td-center" style="width:84px">枚数</th>' +
     '<th class="db-th" style="width:52px">操作</th>';
 
   const dash = '<span style="color:var(--text-muted)">—</span>';
@@ -243,7 +243,15 @@ function renderDeckPanel() {
         <td class="db-td db-td-center">
           <input type="checkbox" class="anima-checkbox-panel" ${card.anima_flg ? 'checked' : ''} disabled>
         </td>
-        <td class="db-td db-td-center">${copies ?? 1}</td>
+        <td class="db-td db-td-center">
+          <div class="copies-stepper">
+            <button class="copies-step-btn" ${(copies ?? 1) <= 1 ? 'disabled' : ''}
+                    onclick="changeDeckCardCopies('${deckCardId}', -1)">−</button>
+            <span class="copies-value">${copies ?? 1}</span>
+            <button class="copies-step-btn" ${(copies ?? 1) >= MAX_DECK_COPIES ? 'disabled' : ''}
+                    onclick="changeDeckCardCopies('${deckCardId}', 1)">＋</button>
+          </div>
+        </td>
         <td class="db-td db-td-op">
           <button class="btn-db-delete" onclick="removeCardFromDeck('${deckCardId}')">除外</button>
         </td>
@@ -252,6 +260,8 @@ function renderDeckPanel() {
 
   body.innerHTML = `
     <div class="deck-section-header">
+      <button class="btn-deck-sim" onclick="openDeckSimulator()">シミュレート</button>
+      <button class="btn-deck-sim btn-deck-analysis" onclick="openDeckAnalysis()">分析</button>
       <span class="deck-count">${countLabel}</span>
       <button id="btn-deck-export" class="btn-deck-export" onclick="exportDeckPNG()">PNG出力</button>
       <button class="btn-deck-delete" onclick="deleteDeck('${deck.id}')">デッキ削除</button>
@@ -265,7 +275,8 @@ function renderDeckPanel() {
 
   // 列幅リサイズを適用
   const table = body.querySelector('.db-table');
-  makeTableResizable(table, 'oraka-col-widths-deck');
+  // キー末尾の v2 は枚数列をステッパー化した際の幅リセット用
+  makeTableResizable(table, 'oraka-col-widths-deck-v2');
 }
 
 // ─── ホバー時プレビュー ───────────────────────
@@ -486,6 +497,49 @@ async function exportDeckPNG() {
   }
 }
 
+// ─── デッキ内カードの枚数を増減 ───────────────
+const MAX_DECK_COPIES = 3;
+
+async function changeDeckCardCopies(deckCardId, delta) {
+  const items = deckItemsByDeck[selectedDeckId] || [];
+  const item  = items.find(i => i.deckCardId === deckCardId);
+  if (!item) return;
+
+  const newCopies = Math.min(MAX_DECK_COPIES, Math.max(1, (item.copies ?? 1) + delta));
+  if (newCopies === item.copies) return;
+
+  const { error } = await sb
+    .from(DECK_CARD_TABLE)
+    .update({ copies: newCopies })
+    .eq('id', deckCardId);
+  if (error) { alert(`枚数変更失敗: ${error.message}`); return; }
+
+  item.copies = newCopies;
+  renderDeckPanel();
+}
+
+// ─── デッキ名を変更 ───────────────────────────
+async function renameDeck() {
+  if (!selectedDeckId) { alert('デッキを選択してください'); return; }
+  const deck = deckList.find(d => d.id === selectedDeckId);
+  if (!deck) return;
+
+  const input = prompt('新しいデッキ名を入力してください', deck.name);
+  if (input === null) return;
+  const newName = input.trim();
+  if (!newName || newName === deck.name) return;
+
+  const { error } = await sb
+    .from(DECK_TABLE)
+    .update({ name: newName })
+    .eq('id', selectedDeckId);
+  if (error) { alert(`変更失敗: ${error.message}`); return; }
+
+  deck.name = newName;
+  renderDeckSelector();
+  showSaveToast(`デッキ名を「${newName}」に変更しました`);
+}
+
 // ─── カードをデッキから除外 ───────────────────
 async function removeCardFromDeck(deckCardId) {
   const { error } = await sb.from(DECK_CARD_TABLE).delete().eq('id', deckCardId);
@@ -505,9 +559,314 @@ async function deleteDeck(deckId) {
   await openDeckPanel();
 }
 
+/* =============================================
+   デッキ分析
+   ============================================= */
+let analysisTab = 'cost';
+
+// 選択中デッキのカードを枚数分展開して返す
+function getAnalysisCards() {
+  const items = deckItemsByDeck[selectedDeckId] || [];
+  return items.flatMap(({ card, copies }) =>
+    card ? Array(copies ?? 1).fill(card) : []);
+}
+
+function openDeckAnalysis() {
+  if (!selectedDeckId) return;
+  const cards = getAnalysisCards();
+  if (cards.length === 0) { alert('デッキにカードがありません'); return; }
+
+  const deckName = deckList.find(d => d.id === selectedDeckId)?.name || '';
+  const nameEl = document.getElementById('analysis-deck-name');
+  if (nameEl) nameEl.textContent = `${deckName}（${cards.length}枚）`;
+
+  analysisTab = 'cost';
+  document.querySelectorAll('.analysis-tab').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === 'cost'));
+  document.getElementById('analysis-panel').style.display = 'flex';
+  renderAnalysis();
+}
+
+function closeAnalysisPanel() {
+  document.getElementById('analysis-panel').style.display = 'none';
+}
+
+function handleAnalysisOverlayClick(e) {
+  if (e.target === document.getElementById('analysis-panel')) closeAnalysisPanel();
+}
+
+function setAnalysisTab(tab, btn) {
+  analysisTab = tab;
+  document.querySelectorAll('.analysis-tab').forEach(b =>
+    b.classList.toggle('active', b === btn));
+  renderAnalysis();
+}
+
+function renderAnalysis() {
+  const body = document.getElementById('analysis-body');
+  if (!body) return;
+  const cards = getAnalysisCards();
+
+  switch (analysisTab) {
+    case 'cost': {
+      const costs = cards.map(c => c.cost ?? 0);
+      const maxCost = Math.max(...costs);
+      const buckets = Array.from({ length: maxCost + 1 }, (_, cost) => ({
+        label: String(cost),
+        count: costs.filter(v => v === cost).length,
+      }));
+      body.innerHTML = renderColumnChart(buckets, 'コスト');
+      break;
+    }
+    case 'power': {
+      const monsters = cards.filter(c => c.class === 0);
+      if (monsters.length === 0) {
+        body.innerHTML = '<div class="deck-loading">モンスターがいません</div>';
+        break;
+      }
+      // パワーは値が飛び飛びになりやすいので、実在する値ごとに集計
+      const counts = {};
+      monsters.forEach(c => { const v = c.atk ?? 0; counts[v] = (counts[v] || 0) + 1; });
+      const buckets = Object.keys(counts)
+        .map(Number).sort((a, b) => a - b)
+        .map(v => ({ label: String(v), count: counts[v] }));
+      body.innerHTML = renderColumnChart(buckets, 'パワー');
+      break;
+    }
+    case 'type': {
+      const monster = cards.filter(c => c.class === 0).length;
+      const magic   = cards.length - monster;
+      const pct = n => Math.round(n / cards.length * 100);
+      body.innerHTML = `
+        <div class="ratio-wrap">
+          <div class="ratio-bar">
+            ${monster > 0 ? `<div class="ratio-seg ratio-seg-monster" style="flex:${monster}"></div>` : ''}
+            ${magic   > 0 ? `<div class="ratio-seg ratio-seg-magic"   style="flex:${magic}"></div>`   : ''}
+          </div>
+          <div class="ratio-legend">
+            <div class="ratio-legend-row">
+              <span class="ratio-swatch ratio-seg-monster"></span>
+              <span class="ratio-label">モンスター</span>
+              <span class="ratio-value">${monster}枚（${pct(monster)}%）</span>
+            </div>
+            <div class="ratio-legend-row">
+              <span class="ratio-swatch ratio-seg-magic"></span>
+              <span class="ratio-label">魔法</span>
+              <span class="ratio-value">${magic}枚（${pct(magic)}%）</span>
+            </div>
+          </div>
+        </div>`;
+      break;
+    }
+    case 'theme': {
+      const counts = {};
+      cards.forEach(c => {
+        const theme = (c.race || '').trim() || '（テーマなし）';
+        counts[theme] = (counts[theme] || 0) + 1;
+      });
+      const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const max  = rows[0][1];
+      body.innerHTML = `
+        <div class="theme-list">
+          ${rows.map(([theme, count]) => `
+            <div class="theme-row">
+              <span class="theme-name" title="${escapeHtml(theme)}">${escapeHtml(theme)}</span>
+              <div class="theme-bar-track">
+                <div class="theme-bar" style="width:${count / max * 100}%"></div>
+              </div>
+              <span class="theme-count">${count}枚</span>
+            </div>`).join('')}
+        </div>`;
+      break;
+    }
+  }
+}
+
+// ─── 縦棒グラフ（コスト分布・パワー分布共通） ─
+function renderColumnChart(buckets, axisLabel) {
+  const max = Math.max(...buckets.map(b => b.count), 1);
+  return `
+    <div class="col-chart">
+      <div class="col-chart-plot">
+        ${buckets.map(b => `
+          <div class="col-chart-col" title="${axisLabel} ${b.label}: ${b.count}枚">
+            <div class="col-chart-track">
+              <div class="col-chart-bar" style="height:${b.count / max * 100}%">
+                ${b.count > 0 ? `<span class="col-chart-count">${b.count}</span>` : ''}
+              </div>
+            </div>
+            <span class="col-chart-label">${b.label}</span>
+          </div>`).join('')}
+      </div>
+      <div class="col-chart-axis">${axisLabel} →</div>
+    </div>`;
+}
+
+/* =============================================
+   デッキシミュレート
+   ============================================= */
+const SIM_HAND_CARD_WIDTH  = 150;   // 手札カードの描画幅（px）
+const SIM_OPEN_DELAY_MS    = 500;   // パネル表示→デッキ展開までの間
+const SIM_BACK_STAGGER_MS  = 25;    // 裏面カード1枚ごとの表示遅延
+const SIM_BACK_ANIM_MS     = 300;   // 裏面カードの出現アニメーション時間
+
+let simFullDeck  = [];   // 選択中デッキのカード（神獣を除く・枚数分展開済み）
+let simRemaining = [];   // ドロー後の山札の残り（追加ドロー用）
+let simTimers    = [];
+
+function clearSimTimers() {
+  simTimers.forEach(t => clearTimeout(t));
+  simTimers = [];
+}
+
+// デッキが並び終わるまでの時間（最後の1枚のアニメ完了まで）
+function simDeckLineupMs(count) {
+  return count * SIM_BACK_STAGGER_MS + SIM_BACK_ANIM_MS;
+}
+
+// ─── シミュレートパネルを開く ─────────────────
+function openDeckSimulator() {
+  if (!selectedDeckId) return;
+  const items = deckItemsByDeck[selectedDeckId] || [];
+  const expanded = items.flatMap(({ card, copies }) =>
+    card ? Array(copies ?? 1).fill(card) : []);
+  if (expanded.length === 0) { alert('デッキにカードがありません'); return; }
+
+  // 神獣はランダムドローの対象外。右側に最初から表示する
+  simRemaining     = [];
+  simFullDeck      = expanded.filter(c => !c.anima_flg);
+  const animaCards = expanded.filter(c =>  c.anima_flg);
+
+  const deckName = deckList.find(d => d.id === selectedDeckId)?.name || '';
+  const nameEl = document.getElementById('sim-deck-name');
+  if (nameEl) nameEl.textContent = `${deckName}（${simFullDeck.length}枚 + 神獣${animaCards.length}枚）`;
+
+  const countEl = document.getElementById('sim-draw-count');
+  if (countEl) countEl.value = '5';
+  document.getElementById('sim-deck-row').innerHTML = '';
+  document.getElementById('sim-hand').innerHTML = '';
+
+  const animaPane = document.getElementById('sim-anima-pane');
+  if (animaPane) animaPane.style.display = animaCards.length > 0 ? 'flex' : 'none';
+  renderSimCards(document.getElementById('sim-anima'), animaCards);
+
+  document.getElementById('sim-panel').style.display = 'flex';
+
+  clearSimTimers();
+  // 表示 0.5 秒後にデッキがずらっと並ぶ → 並び終わったら 5 枚ドロー
+  simTimers.push(setTimeout(() => {
+    renderSimDeckRow(simFullDeck.length);
+    simTimers.push(setTimeout(() => simDraw(5), simDeckLineupMs(simFullDeck.length)));
+  }, SIM_OPEN_DELAY_MS));
+}
+
+function closeSimPanel() {
+  clearSimTimers();
+  document.getElementById('sim-panel').style.display = 'none';
+}
+
+function handleSimOverlayClick(e) {
+  if (e.target === document.getElementById('sim-panel')) closeSimPanel();
+}
+
+// ─── 伏せたデッキをずらっと並べる ─────────────
+function renderSimDeckRow(count) {
+  const row = document.getElementById('sim-deck-row');
+  if (!row) return;
+  row.innerHTML = Array.from({ length: count }, (_, i) =>
+    `<div class="sim-card-back" style="animation-delay:${i * 25}ms"></div>`
+  ).join('');
+}
+
+// ─── 引き直す（表示中のカードはデッキに戻す） ─
+function simRedraw() {
+  const raw = (document.getElementById('sim-draw-count')?.value || '').trim();
+  const n = parseInt(raw, 10);
+  if (!raw || !Number.isInteger(n) || n < 1) {
+    alert('枚数は1以上の整数で指定してください');
+    return;
+  }
+  if (n > simFullDeck.length) {
+    alert(`デッキは${simFullDeck.length}枚（神獣を除く）です。それ以下の枚数を指定してください`);
+    return;
+  }
+  clearSimTimers();
+  // いったん手札をデッキに戻し、並び終わったタイミングでドロー
+  simRemaining = [];
+  document.getElementById('sim-hand').innerHTML = '';
+  renderSimDeckRow(simFullDeck.length);
+  simTimers.push(setTimeout(() => simDraw(n), simDeckLineupMs(simFullDeck.length)));
+}
+
+// ─── デッキから n 枚引いて表示 ────────────────
+function simDraw(n) {
+  n = Math.min(n, simFullDeck.length);
+  // Fisher–Yates シャッフルして先頭 n 枚をドロー
+  const deck = [...simFullDeck];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  simRemaining = deck.slice(n);
+  renderSimDeckRow(simRemaining.length);
+  renderSimCards(document.getElementById('sim-hand'), deck.slice(0, n));
+}
+
+// ─── 山札から1枚追加ドロー ────────────────────
+function simDrawOne() {
+  if (simRemaining.length === 0) { alert('山札が残っていません'); return; }
+  const card = simRemaining.shift();
+  // 山札の一番上を1枚抜く（並べ直さず端から取る）
+  document.getElementById('sim-deck-row')?.lastElementChild?.remove();
+  appendSimCard(document.getElementById('sim-hand'), card, 0);
+}
+
+// ─── カードを表向きで並べて描画（手札・神獣共通） ─
+function renderSimCards(wrap, cards) {
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  cards.forEach((dbCard, idx) => appendSimCard(wrap, dbCard, idx));
+}
+
+function appendSimCard(wrap, dbCard, idx) {
+  if (!wrap) return;
+  const W = SIM_HAND_CARD_WIDTH;
+  const H = Math.round(W * CH / CW);
+  const scale = W / CW;
+
+  const canvas  = document.createElement('canvas');
+  canvas.width  = W;
+  canvas.height = H;
+  canvas.className = 'sim-hand-card';
+  canvas.style.animationDelay = `${idx * 90}ms`;
+  wrap.appendChild(canvas);
+
+  const card = dbCardToLocal(dbCard);
+  if (dbCard.image_path && deckPreviewImgCache[dbCard.image_path]) {
+    card._image = deckPreviewImgCache[dbCard.image_path];
+  }
+  drawPreviewCard(canvas, card, scale);
+
+  // 画像未キャッシュなら非同期ロード後に再描画
+  if (dbCard.image_path && !deckPreviewImgCache[dbCard.image_path]) {
+    loadCardImageFromStorage(dbCard.image_path).then(img => {
+      if (!img) return;
+      deckPreviewImgCache[dbCard.image_path] = img;
+      if (canvas.isConnected) {
+        card._image = img;
+        drawPreviewCard(canvas, card, scale);
+      }
+    });
+  }
+}
+
 // ─── Esc で閉じる ─────────────────────────────
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  const analysis = document.getElementById('analysis-panel');
+  if (analysis?.style.display !== 'none') { closeAnalysisPanel(); return; }
+  const sim = document.getElementById('sim-panel');
+  if (sim?.style.display !== 'none') { closeSimPanel(); return; }
   const dialog = document.getElementById('deck-dialog');
   if (dialog?.style.display !== 'none') { closeDeckDialog(); return; }
   const panel = document.getElementById('deck-panel');
