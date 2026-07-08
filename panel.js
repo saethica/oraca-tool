@@ -150,7 +150,7 @@ function renderDBPanel() {
     return;
   }
 
-  document.getElementById('db-list-body').innerHTML = sorted.map(card => {
+  document.getElementById('db-list-body').innerHTML = sorted.map((card, i) => {
     const isMonster  = card.class === 0;
     const typeLabel  = isMonster ? 'M' : 'S';
     const typeClass  = isMonster ? 'monster' : 'magic';
@@ -167,7 +167,8 @@ function renderDBPanel() {
       : '—';
 
     return `
-      <tr class="db-row" onmouseenter="onRowHover('${card.id}')">
+      <tr class="db-row" style="animation-delay:${Math.min(i, 15) * 22}ms"
+          onmouseenter="onRowHover('${card.id}')">
         <td class="db-td db-td-center">
           <span class="chip-type ${typeClass}">${typeLabel}</span>
         </td>

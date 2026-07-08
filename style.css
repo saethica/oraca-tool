@@ -52,10 +52,48 @@ body {
 }
 
 button { font-family: inherit; }
+/* 押下時にわずかに沈むフィードバック */
+button:active:not(:disabled) { transform: scale(0.96); }
+
+/* OSの「視差効果を減らす」設定を尊重 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* =============================================
    アニメーション
    ============================================= */
+/* 棒グラフが下からにょきっと生える */
+@keyframes growY {
+  from { height: 0; min-height: 0; }
+}
+
+/* 横棒が左からにゅっと伸びる */
+@keyframes growX {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes badgePop {
+  0%   { transform: scale(0.82); }
+  60%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -88,7 +126,6 @@ header {
 }
 
 header h1 {
-  font-family: 'Shippori Mincho', serif;
   font-size: 18px;
   font-weight: 700;
   color: #f2f0fa;
@@ -187,12 +224,14 @@ header .header-right {
   background: var(--accent-soft);
   color: var(--accent);
   border: 1.5px solid var(--accent-line);
+  animation: badgePop 0.3s ease both;
 }
 .editor-status.is-edit {
   background: var(--green, #16a34a);
   color: #fff;
   border: 1.5px solid var(--green, #16a34a);
   box-shadow: 0 2px 10px rgba(22,163,74,0.3);
+  animation: badgePop 0.3s ease both;
 }
 
 /* --- タブ切り替え（モンスター/魔法） --- */
@@ -754,7 +793,6 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .empty-state h3 {
-  font-family: 'Shippori Mincho', serif;
   font-size: 18px;
   font-weight: 600;
   color: var(--border-strong);
@@ -801,7 +839,6 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .auth-logo {
-  font-family: 'Shippori Mincho', serif;
   font-size: 20px;
   font-weight: 700;
   color: #f2f0fa;
@@ -944,7 +981,6 @@ input[type="file"]::file-selector-button:hover {
   border-bottom: 2.5px solid transparent;
   color: var(--ink-soft);
   cursor: pointer;
-  font-family: 'Shippori Mincho', serif;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -960,7 +996,6 @@ input[type="file"]::file-selector-button:hover {
 .panel-tab.active:hover { background: transparent; }
 
 .db-panel-title {
-  font-family: 'Shippori Mincho', serif;
   font-size: 15px;
   font-weight: 700;
   color: #f2f0fa;
@@ -1175,7 +1210,10 @@ input[type="file"]::file-selector-button:hover {
 .db-td-op     { white-space: nowrap; }
 .db-td-owner  { font-size: 11px; color: var(--text-muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.db-row { transition: background 0.12s; }
+.db-row {
+  transition: background 0.12s;
+  animation: rowIn 0.25s ease both;
+}
 .db-row:hover td { background: var(--accent-soft); }
 
 .db-loading {
@@ -1722,6 +1760,7 @@ input[type="file"]::file-selector-button:hover {
   min-height: 2px; /* 0枚でもベースラインが分かるように */
   background: var(--accent);
   border-radius: 4px 4px 0 0; /* データ側の端だけ丸める */
+  animation: growY 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .col-chart-count {
@@ -1733,6 +1772,7 @@ input[type="file"]::file-selector-button:hover {
   font-weight: 700;
   color: var(--text);
   line-height: 16px;
+  animation: fadeIn 0.3s ease both;
 }
 
 .col-chart-label {
@@ -1772,7 +1812,11 @@ input[type="file"]::file-selector-button:hover {
   overflow: hidden;
 }
 
-.ratio-seg { min-width: 4px; }
+.ratio-seg {
+  min-width: 4px;
+  transform-origin: left;
+  animation: growX 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
 .ratio-legend {
   display: flex;
@@ -1785,6 +1829,7 @@ input[type="file"]::file-selector-button:hover {
   align-items: center;
   gap: 10px;
   font-size: 13px;
+  animation: fadeInUp 0.35s ease both;
 }
 
 .ratio-swatch {
@@ -1808,6 +1853,7 @@ input[type="file"]::file-selector-button:hover {
   display: flex;
   align-items: center;
   gap: 12px;
+  animation: fadeInUp 0.3s ease both;
 }
 
 .theme-name {
@@ -1833,6 +1879,8 @@ input[type="file"]::file-selector-button:hover {
   min-width: 3px;
   background: var(--accent);
   border-radius: 0 4px 4px 0; /* データ側の端だけ丸める */
+  transform-origin: left;
+  animation: growX 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .theme-count {
@@ -1840,6 +1888,7 @@ input[type="file"]::file-selector-button:hover {
   flex-shrink: 0;
   font-size: 12px;
   color: var(--text-muted);
+  animation: fadeIn 0.3s ease both;
 }
 
 /* =============================================

@@ -222,7 +222,7 @@ function renderDeckPanel() {
     '<th class="db-th" style="width:52px">操作</th>';
 
   const dash = '<span style="color:var(--text-muted)">—</span>';
-  const rows = sorted.map(({ deckCardId, card, copies }) => {
+  const rows = sorted.map(({ deckCardId, card, copies }, i) => {
     const isMonster = card.class === 0;
     const dirCell   = isMonster
       ? ['左','前','右'].map((label, i) => {
@@ -231,7 +231,8 @@ function renderDeckPanel() {
         }).join('')
       : dash;
     return `
-      <tr class="db-row" onmouseenter="onDeckRowHover('${card.id}','${card.image_path || ''}')">
+      <tr class="db-row" style="animation-delay:${Math.min(i, 15) * 22}ms"
+          onmouseenter="onDeckRowHover('${card.id}','${card.image_path || ''}')">
         <td class="db-td db-td-center">
           <span class="chip-type ${isMonster ? 'monster' : 'magic'}">${isMonster ? 'M' : 'S'}</span>
         </td>
@@ -641,15 +642,15 @@ function renderAnalysis() {
         <div class="ratio-wrap">
           <div class="ratio-bar">
             ${monster > 0 ? `<div class="ratio-seg ratio-seg-monster" style="flex:${monster}"></div>` : ''}
-            ${magic   > 0 ? `<div class="ratio-seg ratio-seg-magic"   style="flex:${magic}"></div>`   : ''}
+            ${magic   > 0 ? `<div class="ratio-seg ratio-seg-magic"   style="flex:${magic}; animation-delay:120ms"></div>` : ''}
           </div>
           <div class="ratio-legend">
-            <div class="ratio-legend-row">
+            <div class="ratio-legend-row" style="animation-delay:250ms">
               <span class="ratio-swatch ratio-seg-monster"></span>
               <span class="ratio-label">モンスター</span>
               <span class="ratio-value">${monster}枚（${pct(monster)}%）</span>
             </div>
-            <div class="ratio-legend-row">
+            <div class="ratio-legend-row" style="animation-delay:340ms">
               <span class="ratio-swatch ratio-seg-magic"></span>
               <span class="ratio-label">魔法</span>
               <span class="ratio-value">${magic}枚（${pct(magic)}%）</span>
@@ -668,13 +669,14 @@ function renderAnalysis() {
       const max  = rows[0][1];
       body.innerHTML = `
         <div class="theme-list">
-          ${rows.map(([theme, count]) => `
-            <div class="theme-row">
+          ${rows.map(([theme, count], i) => `
+            <div class="theme-row" style="animation-delay:${i * 55}ms">
               <span class="theme-name" title="${escapeHtml(theme)}">${escapeHtml(theme)}</span>
               <div class="theme-bar-track">
-                <div class="theme-bar" style="width:${count / max * 100}%"></div>
+                <div class="theme-bar"
+                     style="width:${count / max * 100}%; animation-delay:${i * 55 + 80}ms"></div>
               </div>
-              <span class="theme-count">${count}枚</span>
+              <span class="theme-count" style="animation-delay:${i * 55 + 320}ms">${count}枚</span>
             </div>`).join('')}
         </div>`;
       break;
@@ -688,11 +690,14 @@ function renderColumnChart(buckets, axisLabel) {
   return `
     <div class="col-chart">
       <div class="col-chart-plot">
-        ${buckets.map(b => `
+        ${buckets.map((b, i) => `
           <div class="col-chart-col" title="${axisLabel} ${b.label}: ${b.count}枚">
             <div class="col-chart-track">
-              <div class="col-chart-bar" style="height:${b.count / max * 100}%">
-                ${b.count > 0 ? `<span class="col-chart-count">${b.count}</span>` : ''}
+              <div class="col-chart-bar"
+                   style="height:${b.count / max * 100}%; animation-delay:${i * 45}ms">
+                ${b.count > 0
+                  ? `<span class="col-chart-count" style="animation-delay:${i * 45 + 280}ms">${b.count}</span>`
+                  : ''}
               </div>
             </div>
             <span class="col-chart-label">${b.label}</span>
