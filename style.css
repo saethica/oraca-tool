@@ -361,6 +361,15 @@ header .header-right {
   gap: 8px;
 }
 
+/* 文字数カウンター（ラベル右端に表示） */
+.ed-counter {
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--border-strong);
+  font-variant-numeric: tabular-nums;
+}
+
 .ed-inline {
   display: flex;
   gap: 16px;

@@ -49,6 +49,7 @@ const EDITOR_ANCHORS = {
     image:   [0.50, 0.300],
     effect:  [0.42, 0.560],
     effect2: [0.42, 0.810],
+    flavor:  [0.50, 0.966],
   },
 };
 
@@ -68,8 +69,8 @@ function renderForm() {
 
   const nameField = ph => `
     <div class="ed-field" data-line="name">
-      <label>カード名</label>
-      <input type="text" id="f-name" placeholder="${ph}" maxlength="20">
+      <label>カード名 <span class="ed-counter" id="cnt-name"></span></label>
+      <input type="text" id="f-name" placeholder="${ph}" maxlength="${FIELD_LIMITS.name.maxLength}">
     </div>`;
 
   const imageField = `
@@ -81,8 +82,15 @@ function renderForm() {
 
   const raceField = ph => `
     <div class="ed-field" data-line="race">
-      <label>テーマ</label>
-      <input type="text" id="f-race" placeholder="${ph}">
+      <label>テーマ <span class="ed-counter" id="cnt-race"></span></label>
+      <input type="text" id="f-race" placeholder="${ph}" maxlength="${FIELD_LIMITS.race.maxLength}">
+    </div>`;
+
+  const flavorField = `
+    <div class="ed-field" data-line="flavor">
+      <label>フレーバーテキスト <span class="ed-counter" id="cnt-flavor"></span></label>
+      <textarea id="f-flavor" rows="2" maxlength="${FIELD_LIMITS.flavor.maxLength}"
+                placeholder="カードの世界観を表す一文（任意）"></textarea>
     </div>`;
 
   if (cardType === 'monster') {
@@ -91,7 +99,9 @@ function renderForm() {
         <div class="ed-inline">
           <div class="ed-sub">
             <label>コスト</label>
-            <input type="number" id="f-cost" value="3" min="0" max="99">
+            <input type="number" id="f-cost" value="3"
+                   min="${FIELD_LIMITS.cost.min}" max="${FIELD_LIMITS.cost.max}"
+                   oninput="clampNumberField(this, ${FIELD_LIMITS.cost.min}, ${FIELD_LIMITS.cost.max})">
           </div>
           <div class="ed-sub">
             <label>神獣</label>
@@ -109,16 +119,16 @@ function renderForm() {
     right.innerHTML = `
       <div class="ed-field" data-line="atk">
         <label>パワー</label>
-        <input type="number" id="f-atk" value="1500" min="0" max="9999">
+        <input type="number" id="f-atk" value="1500"
+               min="${FIELD_LIMITS.atk.min}" max="${FIELD_LIMITS.atk.max}"
+               oninput="clampNumberField(this, ${FIELD_LIMITS.atk.min}, ${FIELD_LIMITS.atk.max})">
       </div>
       <div class="ed-field" data-line="effect">
-        <label>効果</label>
-        <textarea id="f-effect" rows="4" placeholder="このモンスターの効果を入力..."></textarea>
+        <label>効果 <span class="ed-counter" id="cnt-effect"></span></label>
+        <textarea id="f-effect" rows="4" maxlength="${FIELD_LIMITS.effect.maxLength}"
+                  placeholder="このモンスターの効果を入力..."></textarea>
       </div>
-      <div class="ed-field" data-line="flavor">
-        <label>フレーバーテキスト</label>
-        <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
-      </div>
+      ${flavorField}
       <div class="ed-field" data-line="dirs">
         <label>攻撃方向</label>
         <div class="atk-dir-group">
@@ -133,7 +143,9 @@ function renderForm() {
       <div class="ed-field" data-line="cost">
         <div class="ed-sub" style="max-width:110px">
           <label>コスト</label>
-          <input type="number" id="f-cost" value="2" min="0" max="99">
+          <input type="number" id="f-cost" value="2"
+                 min="${FIELD_LIMITS.cost.min}" max="${FIELD_LIMITS.cost.max}"
+                 oninput="clampNumberField(this, ${FIELD_LIMITS.cost.min}, ${FIELD_LIMITS.cost.max})">
         </div>
       </div>
       ${nameField('例: 業火の呪文')}
@@ -142,17 +154,16 @@ function renderForm() {
     `;
     right.innerHTML = `
       <div class="ed-field" data-line="effect">
-        <label>効果 1 <span class="badge badge-top">上半分</span></label>
-        <textarea id="f-effect" rows="3" placeholder="魔法の効果を入力..."></textarea>
+        <label>効果 1 <span class="badge badge-top">上半分</span> <span class="ed-counter" id="cnt-effect"></span></label>
+        <textarea id="f-effect" rows="3" maxlength="${FIELD_LIMITS.effect.maxLength}"
+                  placeholder="魔法の効果を入力..."></textarea>
       </div>
       <div class="ed-field" data-line="effect2">
-        <label>効果 2 <span class="badge badge-bottom">下半分</span></label>
-        <textarea id="f-effect2" rows="3" placeholder="トラップの効果を入力..."></textarea>
+        <label>効果 2 <span class="badge badge-bottom">下半分</span> <span class="ed-counter" id="cnt-effect2"></span></label>
+        <textarea id="f-effect2" rows="3" maxlength="${FIELD_LIMITS.effect2.maxLength}"
+                  placeholder="トラップの効果を入力..."></textarea>
       </div>
-      <div class="ed-field" data-line="flavor">
-        <label>フレーバーテキスト</label>
-        <textarea id="f-flavor" rows="2" placeholder="カードの世界観を表す一文（任意）"></textarea>
-      </div>
+      ${flavorField}
     `;
   }
 
@@ -162,10 +173,37 @@ function renderForm() {
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   }
 
+  initFieldCounters();
+
   requestAnimationFrame(() => {
     refreshEditorPreview();
     updateEditorLines();
   });
+}
+
+
+/* =============================================
+   文字数カウンター・数値入力の上限クランプ
+   ============================================= */
+
+// maxlength付きフィールドの現在値をラベル横のカウンターに反映する
+function updateFieldCounter(el) {
+  if (!el || el.maxLength == null || el.maxLength < 0) return;
+  const counter = el.closest('.ed-field')?.querySelector('.ed-counter');
+  if (counter) counter.textContent = `${el.value.length}/${el.maxLength}`;
+}
+
+// renderForm直後・editCardでの値復元後に、全カウンターを現在値で初期化する
+function initFieldCounters() {
+  document.querySelectorAll('#editor-left [maxlength], #editor-right [maxlength]')
+    .forEach(updateFieldCounter);
+}
+
+// number入力を min〜max の範囲にその場でクランプする
+function clampNumberField(el, min, max) {
+  if (el.value === '') return;
+  const n = Math.max(min, Math.min(max, parseInt(el.value, 10) || 0));
+  if (String(n) !== el.value) el.value = n;
 }
 
 
@@ -523,7 +561,7 @@ async function saveCurrentCardToDB() {
   if (!stage) return;
 
   // 入力のたびにライブプレビューを更新 + 未保存フラグを立てる
-  stage.addEventListener('input',  () => { editorDirty = true; refreshEditorPreview(); });
+  stage.addEventListener('input',  e => { editorDirty = true; refreshEditorPreview(); updateFieldCounter(e.target); });
   stage.addEventListener('change', () => { editorDirty = true; refreshEditorPreview(); });
 
   // 未保存の入力があるままページを離れようとしたら確認ダイアログ

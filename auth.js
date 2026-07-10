@@ -97,6 +97,7 @@ async function signOut() {
 function showApp(user) {
   currentUser = user;
   window.isAdmin = ADMIN_EMAILS.includes(user.email);
+  loadFieldLimitsFromDB(); // 入力上限をDBから取得してフォームへ反映
   document.getElementById('auth-overlay').style.display = 'none';
   document.getElementById('app-root').style.display     = 'contents'; // 透過ラッパー：子要素が body 直下扱いになる
   document.getElementById('user-email-display').textContent = user.email;

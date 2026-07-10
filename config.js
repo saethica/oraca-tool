@@ -10,6 +10,7 @@ const TABLE            = 'r_card';        // カードテーブル
 const BUCKET           = 'card_images';   // 画像バケット
 const DECK_TABLE       = 'r_deck';        // デッキテーブル
 const DECK_CARD_TABLE  = 'r_deck_card';   // デッキカードテーブル
+const FIELD_LIMIT_TABLE = 'm_field_limit'; // 入力上限マスタ
 
 // ─── シート・カードサイズ ─────────────────────
 const SHEET_DPI        = 150;   // プレビュー表示 DPI
@@ -70,6 +71,8 @@ const TEXT_POS = {
     effect1Text:  { x:  2.4, y: 46.6, maxW: 58.3, lineH: 2.4, maxH: 14.6 },
     effect2Label: { x:  2.4, y: 65.7 },
     effect2Text:  { x:  2.4, y: 68.4, maxW: 58.3, lineH: 2.4, maxH: 14.6 },
+    // 効果2の下の余白に収まるよう、y は文字エリアの下端（上方向に maxH ぶん描画）
+    flavorText:   { x: 31.5, y: 87.0, maxW: 58.3, lineH: 2.2, maxH: 4.0 },
   },
 };
 
@@ -99,3 +102,34 @@ const SVG_SHAPE_STROKE_WIDTH = 0.2;        // 縁取り幅（mm）（0=無効）
 // フッターボタンの不透明度
 const FOOT_BTN_ON_ALPHA  = 0.9;
 const FOOT_BTN_OFF_ALPHA = 0.6;
+
+// ─── 入力文字数・数値の上限 ────────────────────
+// 実体は Supabase の m_field_limit テーブルで管理する。
+// ここに書く値はテーブル未取得時（オフライン等）のフォールバックのみ。
+// 数値を変えたいときはコードではなく m_field_limit の行を編集すること。
+const FIELD_LIMITS = {
+  cost:    { min: 0, max: 99   },  // コスト: 2桁（0以上）
+  atk:     { min: 0, max: 9999 },  // パワー: 4桁
+  name:    { maxLength: 14  },     // カード名: 14桁
+  race:    { maxLength: 23  },     // テーマ: 23桁
+  effect:  { maxLength: 196 },     // 効果（モンスター）/ 効果1（魔法）: 196桁
+  effect2: { maxLength: 140 },     // 効果2（魔法）: 140桁
+  flavor:  { maxLength: 68  },     // フレーバーテキスト: 68桁
+};
+
+// m_field_limit から実際の上限値を取得し、FIELD_LIMITS を上書きする。
+// 取得に失敗した場合は上のフォールバック値のまま動作する。
+async function loadFieldLimitsFromDB() {
+  const { data, error } = await sb.from(FIELD_LIMIT_TABLE).select('*');
+  if (error || !data) {
+    console.warn('入力上限の取得に失敗、フォールバック値を使用します:', error?.message);
+    return;
+  }
+  data.forEach(row => {
+    FIELD_LIMITS[row.field_key] = row.kind === 'range'
+      ? { min: row.min_value ?? 0, max: row.max_value }
+      : { maxLength: row.max_value };
+  });
+  // 既にエディタが表示済みなら、取得した上限で描き直す
+  if (document.getElementById('editor-left')?.innerHTML) renderForm();
+}

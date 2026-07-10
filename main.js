@@ -218,6 +218,7 @@ function editCard(index) {
     const preview = document.getElementById('f-image-preview');
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   }
+  initFieldCounters();
 
   editorDirty = false;
   updateEditorStatus();
@@ -723,6 +724,20 @@ function drawMagicCard(ctx, card, x, y) {
       px(tp.effect2Text.x), px(tp.effect2Text.y),
       px(tp.effect2Text.maxW), px(tp.effect2Text.lineH),
       px(tp.effect2Text.maxH)
+    );
+  }
+
+  // フレーバーテキスト（効果2の下）
+  if (card.flavor) {
+    ctx.lineWidth    = FONT_SIZE.flavorText * TEXT_OUTLINE_RATIO;
+    ctx.font         = `italic ${FONT_SIZE.flavorText}px '${FONT_FAMILY}', sans-serif`;
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'top';
+    wrapText(ctx, card.flavor,
+      px(tp.flavorText.x),
+      px(tp.flavorText.y) - px(tp.flavorText.maxH),
+      px(tp.flavorText.maxW), px(tp.flavorText.lineH),
+      px(tp.flavorText.maxH)
     );
   }
 

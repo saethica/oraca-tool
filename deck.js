@@ -1,56 +1,5 @@
 /* =============================================
    デッキ管理
-   ─────────────────────────────────────────────
-   Supabase に以下のテーブルを事前作成してください:
-
-   create table r_deck (
-     id         uuid primary key default gen_random_uuid(),
-     user_id    text not null,
-     name       text not null,
-     created_at timestamptz default now()
-   );
-
-   create table r_deck_card (
-     id       uuid primary key default gen_random_uuid(),
-     deck_id  uuid references r_deck(id) on delete cascade,
-     card_id  uuid references r_card(id) on delete cascade,
-     copies   integer not null default 1,
-     added_at timestamptz default now(),
-     unique(deck_id, card_id)
-   );
-
-   ─── デッキパネルでの除外・枚数変更を1トランザクションで
-        まとめて反映するための RPC 関数（Supabase SQL Editor で一度実行） ───
-
-   create or replace function apply_deck_card_changes(
-     p_deck_id  uuid,
-     p_removals uuid[],
-     p_updates  jsonb   -- [{ "id": "<deck_card_id>", "copies": 2 }, ...]
-   ) returns void
-   language plpgsql
-   security definer
-   set search_path = public
-   as $$
-   begin
-     if not exists (
-       select 1 from r_deck where id = p_deck_id and user_id = auth.uid()::text
-     ) then
-       raise exception 'not authorized';
-     end if;
-
-     if p_removals is not null and array_length(p_removals, 1) > 0 then
-       delete from r_deck_card
-       where deck_id = p_deck_id and id = any(p_removals);
-     end if;
-
-     if p_updates is not null and jsonb_array_length(p_updates) > 0 then
-       update r_deck_card dc
-       set copies = (u->>'copies')::int
-       from jsonb_array_elements(p_updates) as u
-       where dc.deck_id = p_deck_id and dc.id = (u->>'id')::uuid;
-     end if;
-   end;
-   $$;
    ============================================= */
 
 // DECK_TABLE / DECK_CARD_TABLE は config.js で定義
@@ -92,11 +41,8 @@ async function openDeckPanel() {
   const user = currentUser;
   if (!user) return;
 
-  const { data: decks, error: deckErr } = await sb
-    .from(DECK_TABLE)
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false });
+  // RLSに関係なく本人 or 管理者の行だけを確実に返すRPC経由で取得
+  const { data: decks, error: deckErr } = await sb.rpc('list_decks');
 
   if (deckErr) {
     document.getElementById('deck-panel-body').innerHTML =
@@ -118,12 +64,9 @@ async function openDeckPanel() {
     return;
   }
 
-  // 全デッキのカード行を一括取得
+  // 全デッキのカード行を一括取得（こちらもRLSに関係なく確実に返すRPC経由）
   const deckIds = deckList.map(d => d.id);
-  const { data: deckCardRows } = await sb
-    .from(DECK_CARD_TABLE)
-    .select('*')
-    .in('deck_id', deckIds);
+  const { data: deckCardRows } = await sb.rpc('list_deck_cards', { p_deck_ids: deckIds });
 
   // カード詳細を一括取得
   const cardIds = [...new Set((deckCardRows || []).map(r => r.card_id))];
@@ -142,6 +85,13 @@ async function openDeckPanel() {
   renderDeckPanel();
 }
 
+// デッキ名の重複を許容するため、表示名の末尾に一意な連番IDを付ける
+// （例: デーモンコマンド#0001）。deck_no は変更不可の連番列
+function deckLabel(deck) {
+  const no = deck?.deck_no != null ? `#${String(deck.deck_no).padStart(4, '0')}` : '';
+  return `${deck?.name ?? ''}${no}`;
+}
+
 // ─── デッキセレクタを更新 ─────────────────────
 function renderDeckSelector() {
   const select = document.getElementById('deck-selector');
@@ -149,7 +99,7 @@ function renderDeckSelector() {
   select.innerHTML = deckList.length === 0
     ? '<option value="">（デッキなし）</option>'
     : deckList.map(d =>
-        `<option value="${d.id}">${escapeHtml(d.name)}</option>`
+        `<option value="${d.id}">${escapeHtml(deckLabel(d))}</option>`
       ).join('');
   if (selectedDeckId) select.value = selectedDeckId;
 }
@@ -606,10 +556,10 @@ async function renameDeck() {
   const newName = input.trim();
   if (!newName || newName === deck.name) return;
 
-  const { error } = await sb
-    .from(DECK_TABLE)
-    .update({ name: newName })
-    .eq('id', selectedDeckId);
+  const { error } = await sb.rpc('rename_deck', {
+    p_deck_id:  selectedDeckId,
+    p_new_name: newName,
+  });
   if (error) { alert(`変更失敗: ${error.message}`); return; }
 
   deck.name = newName;
@@ -633,9 +583,10 @@ function removeCardFromDeck(deckCardId) {
 
 // ─── デッキを削除 ─────────────────────────────
 async function deleteDeck(deckId) {
-  const deckName = deckList.find(d => d.id === deckId)?.name || '';
+  const deck     = deckList.find(d => d.id === deckId);
+  const deckName = deckLabel(deck);
   if (!confirm(`デッキ「${deckName}」を削除しますか？\nカード本体はDBから削除されません。`)) return;
-  const { error } = await sb.from(DECK_TABLE).delete().eq('id', deckId);
+  const { error } = await sb.rpc('delete_deck', { p_deck_id: deckId });
   if (error) { alert(`削除失敗: ${error.message}`); return; }
   // カスケード削除されるため、このデッキに対する保留分は破棄する
   if (deckId === selectedDeckId) {
@@ -665,7 +616,7 @@ function openDeckAnalysis() {
   const cards = getAnalysisCards();
   if (cards.length === 0) { alert('デッキにカードがありません'); return; }
 
-  const deckName = deckList.find(d => d.id === selectedDeckId)?.name || '';
+  const deckName = deckLabel(deckList.find(d => d.id === selectedDeckId));
   const nameEl = document.getElementById('analysis-deck-name');
   if (nameEl) nameEl.textContent = `${deckName}（${cards.length}枚）`;
 
@@ -830,7 +781,7 @@ function openDeckSimulator() {
   simFullDeck      = expanded.filter(c => !c.anima_flg);
   const animaCards = expanded.filter(c =>  c.anima_flg);
 
-  const deckName = deckList.find(d => d.id === selectedDeckId)?.name || '';
+  const deckName = deckLabel(deckList.find(d => d.id === selectedDeckId));
   const nameEl = document.getElementById('sim-deck-name');
   if (nameEl) nameEl.textContent = `${deckName}（${simFullDeck.length}枚 + 神獣${animaCards.length}枚）`;
 
