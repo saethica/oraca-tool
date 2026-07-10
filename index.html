@@ -119,7 +119,7 @@
             <h3>シートが空です</h3>
             <p>右上の「一覧」からカードを選び、<br>「追加」ボタンでシートに並べてください。</p>
           </div>
-          <canvas id="print-sheet" title="カードをクリックすると編集できます"></canvas>
+          <canvas id="print-sheet"></canvas>
         </div>
 
       </section>
@@ -152,6 +152,21 @@
           <span class="switch switch-sm"><input type="checkbox" id="db-filter-anima" onchange="applyPanelFilter()"><span class="switch-track"></span></span>
           神獣のみ
         </label>
+        <div class="sort-controls">
+          <span class="sort-controls-label">ソート</span>
+          <div class="sort-key">
+            <select id="sort-col-1" class="sort-col-select" onchange="applyPanelSort()"></select>
+            <button id="sort-dir-1" class="sort-dir-btn" onclick="togglePanelSortDir(1)">↑</button>
+          </div>
+          <div class="sort-key">
+            <select id="sort-col-2" class="sort-col-select" onchange="applyPanelSort()"></select>
+            <button id="sort-dir-2" class="sort-dir-btn" onclick="togglePanelSortDir(2)">↑</button>
+          </div>
+          <div class="sort-key">
+            <select id="sort-col-3" class="sort-col-select" onchange="applyPanelSort()"></select>
+            <button id="sort-dir-3" class="sort-dir-btn" onclick="togglePanelSortDir(3)">↑</button>
+          </div>
+        </div>
         <div class="db-filter-type-group view-toggle-group">
           <button class="db-filter-btn view-toggle-btn" data-view="table"   onclick="setPanelView('table',this)">一覧</button>
           <button class="db-filter-btn view-toggle-btn" data-view="gallery" onclick="setPanelView('gallery',this)">ギャラリー</button>
@@ -200,6 +215,25 @@
                   onclick="setDeckTypeFilter('monster',this)">モンスター</button>
           <button class="deck-filter-btn db-filter-btn" data-type="magic"
                   onclick="setDeckTypeFilter('magic',this)">魔法</button>
+        </div>
+        <div class="sort-controls">
+          <span class="sort-controls-label">ソート</span>
+          <div class="sort-key">
+            <select id="deck-sort-col-1" class="sort-col-select" onchange="applyDeckSort()"></select>
+            <button id="deck-sort-dir-1" class="sort-dir-btn" onclick="toggleDeckSortDir(1)">↑</button>
+          </div>
+          <div class="sort-key">
+            <select id="deck-sort-col-2" class="sort-col-select" onchange="applyDeckSort()"></select>
+            <button id="deck-sort-dir-2" class="sort-dir-btn" onclick="toggleDeckSortDir(2)">↑</button>
+          </div>
+          <div class="sort-key">
+            <select id="deck-sort-col-3" class="sort-col-select" onchange="applyDeckSort()"></select>
+            <button id="deck-sort-dir-3" class="sort-dir-btn" onclick="toggleDeckSortDir(3)">↑</button>
+          </div>
+        </div>
+        <div class="db-filter-type-group view-toggle-group">
+          <button class="db-filter-btn deck-view-btn" data-view="table"   onclick="setDeckView('table',this)">一覧</button>
+          <button class="db-filter-btn deck-view-btn" data-view="gallery" onclick="setDeckView('gallery',this)">ギャラリー</button>
         </div>
       </div>
       <div class="deck-panel-content">

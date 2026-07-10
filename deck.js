@@ -8,7 +8,6 @@ let deckList            = [];
 let pendingDeckCardId   = null;
 let pendingDeckCopies   = 1;
 let selectedDeckId      = null;
-let deckSort            = { col: 'name', dir: 'asc' };
 let deckFilter          = { name: '', type: 'all' };
 let deckItemsByDeck     = {};
 let deckPreviewImgCache = {};
@@ -18,6 +17,41 @@ let hoveredDeckCardId   = null;
 // パネルを閉じる/デッキ切替のタイミングで1回のRPCにまとめて送る
 let pendingRemovals     = new Set(); // deckCardId
 let pendingCopyChanges  = new Map(); // deckCardId -> copies
+
+// デッキ一覧のソートキー1〜3（UIヘルパーは panel.js と共用）
+let deckSortKeys = [
+  { col: 'name', dir: 'asc' },
+  { col: '', dir: 'asc' },
+  { col: '', dir: 'asc' },
+];
+
+function initDeckSortControls() { initSortControlsUI('deck-sort', deckSortKeys); }
+
+function applyDeckSort() {
+  readSortKeysFromUI('deck-sort', deckSortKeys);
+  renderDeckPanel();
+}
+
+function toggleDeckSortDir(i) {
+  toggleSortKeyDir('deck-sort', deckSortKeys, i);
+  renderDeckPanel();
+}
+
+// デッキ一覧の表示形式（'table' | 'gallery'）。前回の選択を復元する
+let deckView = 'table';
+try { deckView = localStorage.getItem('oraka-deck-view') || 'table'; } catch {}
+
+function setDeckView(view, btn) {
+  deckView = view;
+  try { localStorage.setItem('oraka-deck-view', view); } catch {}
+  renderDeckPanel();
+}
+
+function syncDeckViewButtons() {
+  document.querySelectorAll('.deck-view-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === deckView)
+  );
+}
 
 // ─── デッキパネルを開く ───────────────────────
 async function openDeckPanel() {
@@ -37,6 +71,8 @@ async function openDeckPanel() {
 
   document.getElementById('deck-panel-body').innerHTML =
     '<div class="deck-loading">読み込み中...</div>';
+
+  initDeckSortControls();
 
   const user = currentUser;
   if (!user) return;
@@ -173,20 +209,6 @@ function setDeckTypeFilter(type, btn) {
   renderDeckPanel();
 }
 
-// ─── ソート ───────────────────────────────────
-function sortDeckBy(col) {
-  deckSort.dir = deckSort.col === col && deckSort.dir === 'asc' ? 'desc' : 'asc';
-  deckSort.col = col;
-  renderDeckPanel();
-}
-
-function deckSortIndicator(col) {
-  if (deckSort.col !== col) return '<span class="sort-icon">⇅</span>';
-  return deckSort.dir === 'asc'
-    ? '<span class="sort-icon active">▲</span>'
-    : '<span class="sort-icon active">▼</span>';
-}
-
 // ─── デッキパネルを描画（選択中デッキのみ） ───
 function renderDeckPanel() {
   const body = document.getElementById('deck-panel-body');
@@ -203,7 +225,6 @@ function renderDeckPanel() {
     return;
   }
 
-  const { col, dir } = deckSort;
   const allItems = deckItemsByDeck[deck.id] || [];
 
   // フィルター
@@ -215,38 +236,26 @@ function renderDeckPanel() {
     return true;
   });
 
-  // ソート
-  const sorted = [...filtered].sort((a, b) => {
-    let va = a.card?.[col] ?? null;
-    let vb = b.card?.[col] ?? null;
-    if (va === null && vb === null) return 0;
-    if (va === null) return 1;
-    if (vb === null) return -1;
-    const cmp = typeof va === 'string' && typeof vb === 'string'
-      ? va.localeCompare(vb, 'ja')
-      : (va < vb ? -1 : va > vb ? 1 : 0);
-    return dir === 'asc' ? cmp : -cmp;
-  });
+  // ソートキー1→2→3の優先順で並べ替え（比較ロジックはカード一覧と共用）
+  const sortKeys = deckSortKeys.filter(k => k.col);
+  const sorted = [...filtered].sort((a, b) =>
+    sortKeys.length ? compareCardsBySortKeys(a.card, b.card, sortKeys) : 0);
 
   const total   = allItems.reduce((s, i) => s + (i.copies ?? 1), 0);
   const shown   = sorted.reduce((s, i) => s + (i.copies ?? 1), 0);
   const countLabel = shown < total ? `${shown} / ${total}枚` : `${total}枚`;
 
   const colDefs = [
-    { key: 'class', label: '種別',    width: '44px' },
-    { key: 'name',  label: 'カード名'                },
-    { key: 'cost',  label: 'コスト',  width: '52px' },
-    { key: 'race',  label: 'テーマ',  width: '72px' },
-    { key: 'atk',   label: 'パワー',  width: '52px' },
-    { noSort: true,  label: '攻撃方向', width: '68px' },
-    { noSort: true,  label: '神獣',    width: '48px' },
+    { label: '種別',     width: '44px' },
+    { label: 'カード名'                },
+    { label: 'コスト',   width: '52px' },
+    { label: 'テーマ',   width: '72px' },
+    { label: 'パワー',   width: '52px' },
+    { label: '攻撃方向', width: '68px' },
+    { label: '神獣',     width: '48px' },
   ];
-  const headerHtml = colDefs.map(c => c.noSort
-    ? `<th class="db-th" ${c.width ? `style="width:${c.width}"` : ''}>${c.label}</th>`
-    : `<th class="db-th sortable" ${c.width ? `style="width:${c.width}"` : ''}
-           onclick="sortDeckBy('${c.key}')">
-         ${c.label}${deckSortIndicator(c.key)}
-       </th>`
+  const headerHtml = colDefs.map(c =>
+    `<th class="db-th" ${c.width ? `style="width:${c.width}"` : ''}>${c.label}</th>`
   ).join('') +
     '<th class="db-th db-td-center" style="width:84px">枚数</th>' +
     '<th class="db-th" style="width:52px">操作</th>';
@@ -262,7 +271,9 @@ function renderDeckPanel() {
       : dash;
     return `
       <tr class="db-row" style="animation-delay:${Math.min(i, 15) * 22}ms"
-          onmouseenter="onDeckRowHover('${card.id}','${card.image_path || ''}')">
+          title="ダブルクリックで編集"
+          onmouseenter="onDeckRowHover('${card.id}','${card.image_path || ''}')"
+          ondblclick="rowDblClickDeck(event, '${card.id}')">
         <td class="db-td db-td-center">
           <span class="chip-type ${isMonster ? 'monster' : 'magic'}">${isMonster ? 'M' : 'S'}</span>
         </td>
@@ -289,25 +300,112 @@ function renderDeckPanel() {
       </tr>`;
   }).join('');
 
-  body.innerHTML = `
+  const sectionHeader = `
     <div class="deck-section-header">
       <button class="btn-deck-sim" onclick="openDeckSimulator()">シミュレート</button>
       <button class="btn-deck-sim btn-deck-analysis" onclick="openDeckAnalysis()">分析</button>
       <span class="deck-count">${countLabel}</span>
       <button id="btn-deck-export" class="btn-deck-export" onclick="exportDeckPNG()">PNG出力</button>
       <button class="btn-deck-delete" onclick="deleteDeck('${deck.id}')">デッキ削除</button>
-    </div>
-    ${sorted.length > 0
-      ? `<table class="db-table">
-           <thead><tr>${headerHtml}</tr></thead>
-           <tbody>${rows}</tbody>
-         </table>`
-      : '<div class="deck-loading">該当するカードがありません</div>'}`;
+    </div>`;
+
+  syncDeckViewButtons();
+
+  // ── ギャラリー表示（1カード1枚・枚数はバッジ表示） ──
+  if (deckView === 'gallery') {
+    body.innerHTML = sectionHeader + (sorted.length > 0
+      ? '<div id="deck-gallery" class="db-gallery deck-gallery"></div>'
+      : '<div class="deck-loading">該当するカードがありません</div>');
+    renderDeckGallery(sorted, document.getElementById('deck-gallery'));
+    return;
+  }
+
+  // ── テーブル表示 ──
+  body.innerHTML = sectionHeader + (sorted.length > 0
+    ? `<table class="db-table">
+         <thead><tr>${headerHtml}</tr></thead>
+         <tbody>${rows}</tbody>
+       </table>`
+    : '<div class="deck-loading">該当するカードがありません</div>');
 
   // 列幅リサイズを適用
   const table = body.querySelector('.db-table');
   // キー末尾の v2 は枚数列をステッパー化した際の幅リセット用
   makeTableResizable(table, 'oraka-col-widths-deck-v2');
+}
+
+// ─── デッキのギャラリー表示 ───────────────────
+function renderDeckGallery(items, wrap) {
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  const W = GALLERY_CARD_W;
+  const H = Math.round(W * CH / CW);
+  const scale = W / CW;
+
+  items.forEach(({ deckCardId, card, copies }, idx) => {
+    const item = document.createElement('div');
+    item.className = 'gallery-card';
+    item.style.animationDelay = `${Math.min(idx, 20) * 25}ms`;
+    item.title = 'ダブルクリックで編集';
+
+    const canvas  = document.createElement('canvas');
+    canvas.width  = W;
+    canvas.height = H;
+    item.appendChild(canvas);
+
+    // 枚数バッジ（2枚以上のときだけ表示）
+    if ((copies ?? 1) > 1) {
+      const badge = document.createElement('span');
+      badge.className = 'copies-badge';
+      badge.textContent = `×${copies}`;
+      item.appendChild(badge);
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'gallery-actions';
+    bar.innerHTML =
+      `<button class="btn-db-delete" onclick="removeCardFromDeck('${deckCardId}')">除外</button>`;
+    item.appendChild(bar);
+    wrap.appendChild(item);
+
+    const local = dbCardToLocal(card);
+    if (card.image_path && deckPreviewImgCache[card.image_path]) {
+      local._image = deckPreviewImgCache[card.image_path];
+    }
+    drawPreviewCard(canvas, local, scale);
+
+    if (card.image_path && !deckPreviewImgCache[card.image_path]) {
+      loadCardImageFromStorage(card.image_path).then(img => {
+        if (!img) return;
+        deckPreviewImgCache[card.image_path] = img;
+        if (canvas.isConnected) {
+          local._image = img;
+          drawPreviewCard(canvas, local, scale);
+        }
+      });
+    }
+
+    item.addEventListener('dblclick', e => {
+      if (e.target.closest('button')) return;
+      editDbCard(card);
+    });
+    item.addEventListener('mouseenter', () => onDeckRowHover(card.id, card.image_path || ''));
+    item.addEventListener('mousemove', e => {
+      const r  = item.getBoundingClientRect();
+      const rx = ((e.clientY - r.top)  / r.height - 0.5) * -14;
+      const ry = ((e.clientX - r.left) / r.width  - 0.5) *  14;
+      canvas.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.05)`;
+    });
+    item.addEventListener('mouseleave', () => { canvas.style.transform = ''; });
+  });
+}
+
+// 行ダブルクリックで編集（ステッパーや除外ボタンの連打では発火させない）
+function rowDblClickDeck(e, cardId) {
+  if (e.target.closest('button, select, input')) return;
+  const item = (deckItemsByDeck[selectedDeckId] || []).find(i => i.card?.id === cardId);
+  if (item?.card) editDbCard(item.card);
 }
 
 // ─── ホバー時プレビュー ───────────────────────

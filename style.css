@@ -1244,6 +1244,76 @@ input[type="file"]::file-selector-button:hover {
 /* ビュー切替ボタン（フィルターバー右端） */
 .view-toggle-group { margin-left: auto; }
 
+/* デッキギャラリー（パネルボディ側に余白があるため詰める） */
+.deck-gallery { padding: 4px 0 0; }
+
+/* 枚数バッジ（デッキギャラリー） */
+.copies-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ソートキー1〜3（フィルターバー内） */
+.sort-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sort-controls-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sort-key {
+  display: flex;
+  align-items: center;
+}
+
+.sort-col-select {
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 4px 4px;
+  outline: none;
+  cursor: pointer;
+  max-width: 92px;
+}
+.sort-col-select:focus { border-color: var(--accent); }
+
+.sort-dir-btn {
+  border: 1px solid var(--border);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface2);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 7px;
+  height: 25px;
+  transition: color 0.15s, border-color 0.15s;
+}
+.sort-dir-btn:hover { color: var(--accent); border-color: var(--accent); }
+
 /* --- テーブル --- */
 .db-table {
   width: 100%;
@@ -1292,15 +1362,6 @@ input[type="file"]::file-selector-button:hover {
 .col-resize-handle.dragging {
   border-right-color: var(--accent);
 }
-
-.db-th.sortable {
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.db-th.sortable:hover { background: var(--border); }
-
-.sort-icon        { color: var(--border-strong); margin-left: 4px; font-size: 10px; }
-.sort-icon.active { color: var(--accent); }
 
 .db-td {
   border-bottom: 1px solid var(--border);

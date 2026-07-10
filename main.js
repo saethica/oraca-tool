@@ -52,7 +52,6 @@ let cardType = 'monster';
 const cards = [];
 
 // 編集中のカードインデックス（-1 = 新規追加モード）
-let editingIndex = -1;
 
 // フォームで選択中のイラスト
 let currentImageData = null;
@@ -93,7 +92,6 @@ function switchType(type, btn) {
   if (!confirmDiscard()) return; // 未保存入力の破棄確認（editor.js）
 
   cardType     = type;
-  editingIndex = -1;
   editingDb    = null;
   currentImageData = null;
   currentImage     = null;
@@ -163,75 +161,13 @@ renderForm();
  * @param {number} index - cards 配列のインデックス
  */
 function removeCard(index) {
-  if (editingIndex === index) {
-    editingIndex = -1;
-    editingDb    = null;
-    currentImageData = null;
-    currentImage     = null;
-    currentImgPos    = IMG_POS_DEFAULT();
-    editorDirty      = false;
-    renderForm();
-    updateEditorStatus();
-  } else if (editingIndex > index) {
-    editingIndex--;
-  }
   cards.splice(index, 1);
   updateChips();
   renderSheet();
 }
 
-function editCard(index) {
-  if (!confirmDiscard()) return; // 未保存入力の破棄確認（editor.js）
-
-  const card = cards[index];
-  editingIndex = index;
-  cardType     = card.type;
-
-  // DB由来のカードなら「更新」モード、そうでなければ「新規登録」
-  editingDb = card._dbId
-    ? { dbId: card._dbId, imagePath: card._imagePath || null }
-    : null;
-
-  document.querySelectorAll('.type-toggle button').forEach(b =>
-    b.classList.toggle('active', b.dataset.type === card.type)
-  );
-
-  currentImageData = null;
-  currentImage     = null;
-  renderForm();
-
-  document.getElementById('f-name').value    = card.name    || '';
-  document.getElementById('f-cost').value    = card.cost    ?? 0;
-  document.getElementById('f-effect').value  = card.effect  || '';
-  document.getElementById('f-flavor').value  = card.flavor  || '';
-
-  if (card.type === 'monster') {
-    document.getElementById('f-race').value    = card.race     || '';
-    document.getElementById('f-atk').value      = card.atk      ?? 0;
-    document.getElementById('f-dir-l').checked  = card.atkDirs?.[0] ?? false;
-    document.getElementById('f-dir-f').checked  = card.atkDirs?.[1] ?? false;
-    document.getElementById('f-dir-r').checked  = card.atkDirs?.[2] ?? false;
-    document.getElementById('f-anima').checked  = card.animaFlg ?? false;
-  } else {
-    document.getElementById('f-race').value    = card.race    || '';
-    document.getElementById('f-effect2').value = card.effect2 || '';
-  }
-
-  currentImageData = card.imageData || null;
-  currentImage     = card._image    || null;
-  currentImgPos    = card.imgPos ? { ...card.imgPos } : IMG_POS_DEFAULT();
-  if (currentImageData) {
-    const preview = document.getElementById('f-image-preview');
-    if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
-  }
-  initFieldCounters();
-
-  editorDirty = false;
-  updateEditorStatus();
-
-  // 編集はカード登録モードで行う
-  switchMode('edit');
-}
+/* カードの編集（更新）は一覧・ギャラリーのダブルクリックから行う
+   （editor.js の editDbCard）。印刷モードからの編集は廃止 */
 
 
 /* =============================================
@@ -265,8 +201,7 @@ function updateChips() {
       <span>${escapeHtml(card.name)}</span>
       <span style="color:var(--text-muted)">x${card.copies}</span>
       ${card._saved ? '<span class="chip-saved" title="DB保存済み">✓</span>' : ''}
-      <button class="btn-edit" onclick="editCard(${i})"   title="編集">✏</button>
-      <button class="btn-del"  onclick="removeCard(${i})" title="削除">✕</button>
+      <button class="btn-del" onclick="removeCard(${i})" title="削除">✕</button>
     </div>
   `).join('');
 }

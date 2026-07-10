@@ -460,42 +460,57 @@ function switchMode(mode) {
 
 
 /* =============================================
-   印刷シート上のカードクリック → 編集モードへ
+   一覧・ギャラリー・デッキからのカード編集
+   （DB行をエディタへ読み込み、更新モードで開く）
    ============================================= */
 
-function setupSheetClickToEdit() {
-  const canvas = document.getElementById('print-sheet');
-  if (!canvas) return;
+function editDbCard(dbCard) {
+  if (!confirmDiscard()) return;
 
-  canvas.addEventListener('click', e => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0) return;
+  cardType         = dbCard.class === 0 ? 'monster' : 'magic';
+  editingDb        = { dbId: dbCard.id, imagePath: dbCard.image_path || null };
+  currentImageData = null;
+  currentImage     = null;
+  currentImgPos    = IMG_POS_DEFAULT();
 
-    // クリック位置を A4 座標系（px）へ変換
-    const px = (e.clientX - rect.left) / rect.width  * A4W;
-    const py = (e.clientY - rect.top)  / rect.height * A4H;
+  document.querySelectorAll('.type-toggle button').forEach(b =>
+    b.classList.toggle('active', b.dataset.type === cardType)
+  );
+  renderForm();
 
-    const col = Math.floor((px - MAR) / (CW + GAP));
-    const row = Math.floor((py - MAR) / (CH + GAP));
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+  document.getElementById('f-name').value   = dbCard.name   || '';
+  document.getElementById('f-cost').value   = dbCard.cost   ?? 0;
+  document.getElementById('f-effect').value = dbCard.skill1 || '';
+  document.getElementById('f-flavor').value = dbCard.flavor || '';
+  document.getElementById('f-race').value   = dbCard.race   || '';
+  if (cardType === 'monster') {
+    document.getElementById('f-atk').value     = dbCard.atk       ?? 0;
+    document.getElementById('f-dir-l').checked = dbCard.atk_left  ?? false;
+    document.getElementById('f-dir-f').checked = dbCard.atk_front ?? false;
+    document.getElementById('f-dir-r').checked = dbCard.atk_right ?? false;
+    document.getElementById('f-anima').checked = dbCard.anima_flg ?? false;
+  } else {
+    document.getElementById('f-effect2').value = dbCard.skill2 || '';
+  }
+  initFieldCounters();
+  editorDirty = false;
+  updateEditorStatus();
+  refreshEditorPreview();
 
-    // カード枠の内側かどうか（隙間クリックは無視）
-    const inX = px - MAR - col * (CW + GAP);
-    const inY = py - MAR - row * (CH + GAP);
-    if (inX > CW || inY > CH) return;
-
-    const expandedIndex = row * COLS + col;
-
-    // 展開後インデックス → cards 配列のインデックスへ変換
-    let n = 0;
-    for (let i = 0; i < cards.length; i++) {
-      n += cards[i].copies;
-      if (expandedIndex < n) {
-        editCard(i);
-        return;
+  // 既存イラストを非同期で読み込んでプレビューに反映
+  if (dbCard.image_path) {
+    loadCardImageFromStorage(dbCard.image_path).then(img => {
+      if (img && editingDb?.dbId === dbCard.id) {
+        currentImage = img;
+        refreshEditorPreview();
       }
-    }
-  });
+    });
+  }
+
+  // パネルを閉じてエディタモードへ（デッキの保留変更もここで確定される）
+  closeDBPanel();
+  closeDeckPanel();
+  switchMode('edit');
 }
 
 
@@ -529,7 +544,6 @@ function confirmDiscard() {
 function newCard() {
   if (!confirmDiscard()) return;
   editingDb        = null;
-  editingIndex     = -1;
   currentImageData = null;
   currentImage     = null;
   currentImgPos    = IMG_POS_DEFAULT();
@@ -560,11 +574,15 @@ async function saveCurrentCardToDB() {
       }
       editingDb.imagePath = imagePath ?? editingDb.imagePath;
 
-      // 印刷シート上の同カードにも反映
-      if (editingIndex >= 0 && cards[editingIndex]) {
-        Object.assign(cards[editingIndex], card, {
-          _saved: true, _imagePath: editingDb.imagePath,
-        });
+      // 印刷シート上の同じDBカードにも反映（copies は各行のものを維持）
+      let sheetTouched = false;
+      cards.forEach(c => {
+        if (c._dbId === editingDb.dbId) {
+          Object.assign(c, card, { _saved: true, _imagePath: editingDb.imagePath });
+          sheetTouched = true;
+        }
+      });
+      if (sheetTouched) {
         updateChips();
         renderSheet();
       }
@@ -640,7 +658,6 @@ async function saveCurrentCardToDB() {
   }
 
   setupEditorCardInteraction();
-  setupSheetClickToEdit();
   updateEditorStatus();
 
   // Webフォント読込完了後に描き直す

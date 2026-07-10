@@ -3,10 +3,84 @@
    ============================================= */
 
 let dbCards          = [];
-let panelSort        = { col: 'created_at', dir: 'desc' };
 let panelFilter      = { name: '', type: 'all', anima: false };
 let hoveredDbCardId  = null;
 const previewImgCache = {};
+
+/* ─── ソート（最大3キーの複合ソート） ───────────
+   カラムクリックではなく、フィルターバーのソートキー1〜3で指定する */
+const SORT_COLUMNS = [
+  { key: 'class',      label: '種別' },
+  { key: 'name',       label: 'カード名' },
+  { key: 'cost',       label: 'コスト' },
+  { key: 'race',       label: 'テーマ' },
+  { key: 'atk',        label: 'パワー' },
+  { key: 'dirs',       label: '攻撃方向' },
+  { key: 'anima_flg',  label: '神獣' },
+  { key: 'created_at', label: '登録日' },
+];
+
+let panelSortKeys = [
+  { col: 'created_at', dir: 'desc' },
+  { col: '', dir: 'asc' },
+  { col: '', dir: 'asc' },
+];
+
+// 攻撃方向の昇順定義（左:前:右）。
+// なし:なし:なし → あり:なし:なし → なし:あり:なし → なし:なし:あり
+// → あり:あり:なし → なし:あり:あり → あり:なし:あり → あり:あり:あり
+const DIR_SORT_ORDER = {
+  '000': 0, '100': 1, '010': 2, '001': 3,
+  '110': 4, '011': 5, '101': 6, '111': 7,
+};
+
+/* ─── ソートUI共通ヘルパー ───────────────────────
+   カード一覧（prefix: 'sort'）とデッキ一覧（prefix: 'deck-sort'）で共用 */
+function initSortControlsUI(prefix, sortKeys) {
+  for (let i = 1; i <= 3; i++) {
+    const sel = document.getElementById(`${prefix}-col-${i}`);
+    if (!sel) continue;
+    if (sel.options.length === 0) {
+      sel.innerHTML = '<option value="">--</option>' +
+        SORT_COLUMNS.map(c => `<option value="${c.key}">${c.label}</option>`).join('');
+    }
+    sel.value = sortKeys[i - 1].col;
+    updateSortDirButtonUI(prefix, sortKeys, i);
+  }
+}
+
+function readSortKeysFromUI(prefix, sortKeys) {
+  for (let i = 1; i <= 3; i++) {
+    sortKeys[i - 1].col = document.getElementById(`${prefix}-col-${i}`)?.value || '';
+  }
+}
+
+function toggleSortKeyDir(prefix, sortKeys, i) {
+  const k = sortKeys[i - 1];
+  k.dir = k.dir === 'asc' ? 'desc' : 'asc';
+  updateSortDirButtonUI(prefix, sortKeys, i);
+}
+
+function updateSortDirButtonUI(prefix, sortKeys, i) {
+  const btn = document.getElementById(`${prefix}-dir-${i}`);
+  if (!btn) return;
+  const asc = sortKeys[i - 1].dir === 'asc';
+  btn.textContent = asc ? '↑' : '↓';
+  btn.title = asc ? '昇順（クリックで降順に）' : '降順（クリックで昇順に）';
+}
+
+// ─── カード一覧用ラッパー ─────────────────────
+function initPanelSortControls() { initSortControlsUI('sort', panelSortKeys); }
+
+function applyPanelSort() {
+  readSortKeysFromUI('sort', panelSortKeys);
+  renderDBPanel();
+}
+
+function togglePanelSortDir(i) {
+  toggleSortKeyDir('sort', panelSortKeys, i);
+  renderDBPanel();
+}
 
 // 一覧の表示形式（'table' | 'gallery'）。前回の選択を復元する
 let panelView = 'table';
@@ -48,6 +122,8 @@ async function openDBPanel() {
   document.getElementById('db-list-body').innerHTML =
     `<tr><td colspan="${loadingCols}" class="db-loading">読み込み中...</td></tr>`;
 
+  initPanelSortControls();
+
   const { data, error } = await sb.from(TABLE).select('*');
   if (error) {
     document.getElementById('db-list-body').innerHTML =
@@ -56,6 +132,13 @@ async function openDBPanel() {
   }
   dbCards = data || [];
   renderDBPanel();
+}
+
+// 行ダブルクリックで編集（操作ボタン類の連打では発火させない）
+function rowDblClickDB(e, dbCardId) {
+  if (e.target.closest('button, select, input')) return;
+  const dbCard = dbCards.find(c => c.id === dbCardId);
+  if (dbCard) editDbCard(dbCard);
 }
 
 // ─── パネルを閉じる ───────────────────────────
@@ -75,33 +158,43 @@ async function switchPanelTab(target) {
   }
 }
 
-// ─── ソート列を切り替え ───────────────────────
-function sortDBBy(col) {
-  if (panelSort.col === col) {
-    panelSort.dir = panelSort.dir === 'asc' ? 'desc' : 'asc';
-  } else {
-    panelSort.col = col;
-    panelSort.dir = col === 'created_at' ? 'desc' : 'asc';
+// ─── ソート用の値を取り出す ───────────────────
+function sortValue(card, col) {
+  switch (col) {
+    case 'dirs':
+      return DIR_SORT_ORDER[
+        `${card.atk_left ? 1 : 0}${card.atk_front ? 1 : 0}${card.atk_right ? 1 : 0}`
+      ] ?? 0;
+    case 'anima_flg':
+      return card.anima_flg ? 1 : 0; // チェックボックスは OFF→ON が昇順
+    default:
+      return card[col] ?? null;
   }
-  renderDBPanel();
+}
+
+// ─── カード行同士をキー1→2→3の優先順で比較（一覧・デッキ共用） ─
+function compareCardsBySortKeys(a, b, keys) {
+  for (const { col, dir } of keys) {
+    const va = sortValue(a, col);
+    const vb = sortValue(b, col);
+    const aEmpty = va == null || va === '';
+    const bEmpty = vb == null || vb === '';
+    if (aEmpty && bEmpty) continue;
+    if (aEmpty) return 1;   // 空値は方向に関わらず最後
+    if (bEmpty) return -1;
+    // 文字列は文字コード順、数値は数値順、
+    // 日付(ISO文字列)は文字コード比較がそのまま日付順になる
+    const cmp = va < vb ? -1 : va > vb ? 1 : 0;
+    if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+  }
+  return 0;
 }
 
 // ─── ソート済み配列を返す ─────────────────────
 function getSortedDBCards() {
-  const { col, dir } = panelSort;
-  return [...dbCards].sort((a, b) => {
-    let va = a[col] ?? null, vb = b[col] ?? null;
-    if (va === null && vb === null) return 0;
-    if (va === null) return 1;
-    if (vb === null) return -1;
-    let cmp;
-    if (typeof va === 'string' && typeof vb === 'string') {
-      cmp = va.localeCompare(vb, 'ja');
-    } else {
-      cmp = va < vb ? -1 : va > vb ? 1 : 0;
-    }
-    return dir === 'asc' ? cmp : -cmp;
-  });
+  const keys = panelSortKeys.filter(k => k.col);
+  if (keys.length === 0) return [...dbCards];
+  return [...dbCards].sort((a, b) => compareCardsBySortKeys(a, b, keys));
 }
 
 // ─── フィルター適用 ───────────────────────────
@@ -148,29 +241,25 @@ function renderDBPanel() {
   if (galleryEl) galleryEl.style.display = 'none';
 
   const colDefs = [
-    { key: 'class',      label: '種別',   width: '44px'  },
-    { key: 'name',       label: 'カード名'               },
-    { key: 'cost',       label: 'コスト', width: '52px'  },
-    { key: 'race',       label: 'テーマ', width: '72px'  },
-    { key: 'atk',        label: 'パワー', width: '52px'  },
-    { key: 'atk_front',  label: '攻撃方向', width: '68px', noSort: true },
-    { key: 'anima_flg',  label: '神獣',   width: '48px', noSort: true },
-    { key: 'created_at', label: '登録日', width: '68px'  },
+    { label: '種別',     width: '44px'  },
+    { label: 'カード名'                 },
+    { label: 'コスト',   width: '52px'  },
+    { label: 'テーマ',   width: '72px'  },
+    { label: 'パワー',   width: '52px'  },
+    { label: '攻撃方向', width: '68px'  },
+    { label: '神獣',     width: '48px'  },
+    { label: '登録日',   width: '68px'  },
   ];
   if (window.isAdmin) {
-    colDefs.push({ key: 'user_email', label: '登録者', width: '130px', noSort: true });
+    colDefs.push({ label: '登録者', width: '130px' });
   }
   const totalCols = colDefs.length + 1; // +1 for 操作列
 
-  // ヘッダー
+  // ヘッダー（ソートはフィルターバーのソートキーで行う）
   document.getElementById('db-list-head').innerHTML = `
     <tr>
       ${colDefs.map(c => `
-        <th class="db-th${c.noSort ? '' : ' sortable'}"
-            ${c.width ? `style="width:${c.width}"` : ''}
-            ${c.noSort ? '' : `onclick="sortDBBy('${c.key}')"`}>
-          ${c.label}${c.noSort ? '' : sortIndicator(c.key)}
-        </th>`).join('')}
+        <th class="db-th" ${c.width ? `style="width:${c.width}"` : ''}>${c.label}</th>`).join('')}
       <th class="db-th">操作</th>
     </tr>`;
 
@@ -199,7 +288,9 @@ function renderDBPanel() {
 
     return `
       <tr class="db-row" style="animation-delay:${Math.min(i, 15) * 22}ms"
-          onmouseenter="onRowHover('${card.id}')">
+          title="ダブルクリックで編集"
+          onmouseenter="onRowHover('${card.id}')"
+          ondblclick="rowDblClickDB(event, '${card.id}')">
         <td class="db-td db-td-center">
           <span class="chip-type ${typeClass}">${typeLabel}</span>
         </td>
@@ -286,6 +377,13 @@ function renderDBGallery(cards, wrap) {
       });
     }
 
+    // ダブルクリックで編集（アクションボタン上では発火させない）
+    item.title = 'ダブルクリックで編集';
+    item.addEventListener('dblclick', e => {
+      if (e.target.closest('button')) return;
+      editDbCard(dbCard);
+    });
+
     // ホバーで右側の大プレビューを更新 + マウス位置に追従して傾ける
     item.addEventListener('mouseenter', () => onRowHover(dbCard.id));
     item.addEventListener('mousemove', e => {
@@ -362,14 +460,6 @@ function makeTableResizable(tableEl, storageKey) {
       document.addEventListener('mouseup',   onUp);
     });
   });
-}
-
-// ─── ソートインジケーター ─────────────────────
-function sortIndicator(col) {
-  if (panelSort.col !== col) return '<span class="sort-icon">⇅</span>';
-  return panelSort.dir === 'asc'
-    ? '<span class="sort-icon active">▲</span>'
-    : '<span class="sort-icon active">▼</span>';
 }
 
 function escapeHtml(str) {
