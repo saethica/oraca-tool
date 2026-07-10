@@ -29,11 +29,43 @@
   --magic-top: #2563eb;
   --magic-bottom: #1e40af;
 
+  --input-bg: #ffffff;       /* フォーム部品の背景 */
+  --preview-bg: #ececf1;     /* プレビューペインの方眼背景 */
+  --preview-grid: rgba(23,22,29,0.03);
+
   --radius: 10px;
   --radius-sm: 8px;
   --shadow: 0 1px 3px rgba(20,20,30,0.06), 0 4px 16px rgba(20,20,30,0.06);
   --shadow-card: 0 12px 40px rgba(20,20,30,0.18);
   --focus-ring: 0 0 0 3px rgba(37,99,235,0.18);
+}
+
+/* --- ダークテーマ（<html data-theme="dark"> で有効化） --- */
+:root[data-theme="dark"] {
+  --bg: #17181d;
+  --surface: #1f2128;
+  --surface2: #262933;
+  --border: #343845;
+  --border-strong: #4a4f5e;
+  --text: #e8e8ee;
+  --text-muted: #9b9fae;
+
+  --ink: #101116;
+  --ink-soft: rgba(240,242,248,0.7);
+
+  --accent: #4f83f1;         /* 暗背景では少し明るい青に */
+  --accent-hover: #6b97f4;
+  --accent-strong: #85a9f6;
+  --accent-soft: rgba(79,131,241,0.16);
+  --accent-line: rgba(79,131,241,0.5);
+
+  --input-bg: #14151a;
+  --preview-bg: #191a20;
+  --preview-grid: rgba(240,242,248,0.04);
+
+  --shadow: 0 1px 3px rgba(0,0,0,0.35), 0 4px 16px rgba(0,0,0,0.35);
+  --shadow-card: 0 12px 40px rgba(0,0,0,0.55);
+  --focus-ring: 0 0 0 3px rgba(79,131,241,0.28);
 }
 
 /* --- リセット --- */
@@ -397,6 +429,12 @@ header .header-right {
   gap: 12px;
 }
 
+/* 画像ファイルをドラッグで重ねたときのハイライト */
+.editor-card-wrap.drop-hover canvas {
+  outline: 3px dashed var(--accent);
+  outline-offset: 5px;
+}
+
 #editor-card {
   height: min(64vh, 560px);
   width: auto;
@@ -455,7 +493,7 @@ header .header-right {
 .ed-sub input:focus {
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
-  background: #fff;
+  background: var(--input-bg);
 }
 
 .ed-field textarea {
@@ -591,8 +629,8 @@ input[type="file"]::file-selector-button:hover {
   padding: 2px 9px;
   border-radius: 999px;
 }
-.badge-top    { background: #dbeafe; color: var(--magic-top); }
-.badge-bottom { background: #dbeafe; color: var(--magic-bottom); }
+.badge-top    { background: var(--accent-soft); color: var(--accent); }
+.badge-bottom { background: var(--accent-soft); color: var(--accent-strong); }
 
 /* =============================================
    ボタン（共通）
@@ -655,6 +693,16 @@ input[type="file"]::file-selector-button:hover {
 .btn-cancel:hover { border-color: var(--red); color: var(--red); }
 
 /* 一覧ボタン（ヘッダー内） */
+/* テーマ切替スイッチ（ヘッダー内・神獣トグルと同じ意匠） */
+.theme-switch-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.theme-switch-icon { font-size: 13px; line-height: 1; }
+
 .btn-list {
   background: var(--accent);
   border: none;
@@ -782,9 +830,9 @@ input[type="file"]::file-selector-button:hover {
   align-items: flex-start;
   justify-content: center;
   background:
-    linear-gradient(rgba(23,22,29,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(23,22,29,0.03) 1px, transparent 1px),
-    #e9e9ee;
+    linear-gradient(var(--preview-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--preview-grid) 1px, transparent 1px),
+    var(--preview-bg);
   background-size: 28px 28px;
 }
 
@@ -906,7 +954,7 @@ input[type="file"]::file-selector-button:hover {
 .auth-form input:focus {
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
-  background: #fff;
+  background: var(--input-bg);
 }
 
 .auth-submit-btn {
@@ -1053,7 +1101,7 @@ input[type="file"]::file-selector-button:hover {
   flex: 1;
   min-width: 140px;
   max-width: 240px;
-  background: #fff;
+  background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
@@ -1089,7 +1137,7 @@ input[type="file"]::file-selector-button:hover {
   white-space: nowrap;
 }
 .db-filter-btn:hover  { color: var(--text); }
-.db-filter-btn.active { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+.db-filter-btn.active { background: var(--input-bg); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
 
 .db-filter-anima-label {
   display: flex;
@@ -1122,9 +1170,9 @@ input[type="file"]::file-selector-button:hover {
   flex-shrink: 0;
   border-left: 1px solid var(--border);
   background:
-    linear-gradient(rgba(23,22,29,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(23,22,29,0.03) 1px, transparent 1px),
-    #ececf1;
+    linear-gradient(var(--preview-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--preview-grid) 1px, transparent 1px),
+    var(--preview-bg);
   background-size: 22px 22px;
   display: flex;
   flex-direction: column;
@@ -1148,6 +1196,53 @@ input[type="file"]::file-selector-button:hover {
   text-align: center;
   line-height: 1.7;
 }
+
+/* --- ギャラリー表示 --- */
+.db-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 18px;
+  padding: 18px;
+  perspective: 1200px; /* 子カードの3Dチルト用 */
+}
+
+.gallery-card {
+  position: relative;
+  animation: fadeInUp 0.3s ease both;
+}
+
+.gallery-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease-out, box-shadow 0.2s;
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+.gallery-card:hover canvas { box-shadow: var(--shadow-card); }
+
+.gallery-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.gallery-card:hover .gallery-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.gallery-actions .btn-deck-add { background: var(--surface); }
+
+/* ビュー切替ボタン（フィルターバー右端） */
+.view-toggle-group { margin-left: auto; }
 
 /* --- テーブル --- */
 .db-table {
@@ -1244,7 +1339,7 @@ input[type="file"]::file-selector-button:hover {
 .db-copies-select {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
   font-family: inherit;
   font-size: 11px;
@@ -1307,7 +1402,7 @@ input[type="file"]::file-selector-button:hover {
    デッキパネル固有
    ============================================= */
 .deck-selector {
-  background: #fff;
+  background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -1515,7 +1610,7 @@ input[type="file"]::file-selector-button:hover {
   width: 56px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
   font-family: inherit;
   font-size: 13px;
@@ -1558,22 +1653,6 @@ input[type="file"]::file-selector-button:hover {
   white-space: nowrap;
 }
 .btn-sim-draw-one:hover { background: var(--accent); color: #fff; }
-
-.btn-sim-close {
-  margin-left: auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px 18px;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-.btn-sim-close:hover { border-color: var(--accent); color: var(--accent); }
 
 .sim-body {
   flex: 1;
@@ -1661,14 +1740,47 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .sim-hand-card {
+  display: block;
   border-radius: 8px;
   box-shadow: 0 6px 22px rgba(0,0,0,0.28);
-  animation: simCardIn 0.35s cubic-bezier(0.21, 1.02, 0.73, 1) both;
 }
 
-@keyframes simCardIn {
-  from { opacity: 0; transform: translateY(24px) scale(0.92); }
-  to   { opacity: 1; transform: translateY(0)    scale(1); }
+/* --- ドロー時のフリップ演出（裏面から表面へめくれる） --- */
+.sim-flip {
+  perspective: 900px;
+  flex-shrink: 0;
+}
+
+.sim-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: simFlipIn 0.55s cubic-bezier(0.3, 0.9, 0.4, 1) both;
+}
+
+@keyframes simFlipIn {
+  from { transform: translateY(26px) rotateY(-180deg); }
+  to   { transform: translateY(0)    rotateY(0); }
+}
+
+.sim-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8px;
+}
+
+/* 裏面（sim-card-back と同じ意匠） */
+.sim-flip-back {
+  transform: rotateY(180deg);
+  border: 2px solid #1e3a8a;
+  background:
+    repeating-linear-gradient(45deg,
+      rgba(255,255,255,0.14) 0 3px, transparent 3px 9px),
+    linear-gradient(135deg, #1d4ed8, #1e3a8a);
+  box-shadow: 0 6px 22px rgba(0,0,0,0.28);
 }
 
 .deck-loading {

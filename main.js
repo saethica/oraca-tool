@@ -113,18 +113,23 @@ const MAX_IMAGE_MB = 20;
 
 function previewImage(input) {
   if (!input.files || !input.files[0]) return;
-  const file = input.files[0];
+  if (!handleImageFile(input.files[0])) input.value = '';
+}
 
+/**
+ * 画像ファイルを検証してエディタに読み込む
+ * （ファイル選択・ドラッグ&ドロップの両方から使う共通処理）
+ * @returns {boolean} 受け付けた場合 true
+ */
+function handleImageFile(file) {
   // 入力検証: 画像ファイル以外・過大サイズは受け付けない
   if (!file.type.startsWith('image/')) {
     showSaveToast('画像ファイルを選択してください', true);
-    input.value = '';
-    return;
+    return false;
   }
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
     showSaveToast(`画像サイズは${MAX_IMAGE_MB}MB以下にしてください`, true);
-    input.value = '';
-    return;
+    return false;
   }
 
   const reader = new FileReader();
@@ -138,6 +143,7 @@ function previewImage(input) {
     if (preview) { preview.src = currentImageData; preview.style.display = 'block'; }
   };
   reader.readAsDataURL(file);
+  return true;
 }
 
 // ページ読み込み時にフォームを初期描画

@@ -30,26 +30,28 @@ const IMG_ZOOM_STEP = 1.08;          // ホイール1ノッチあたりの倍率
 const MOBILE_BREAKPOINT_PX = 900;    // style.css の @media (max-width) と揃えること
 const LINE_BEND_RATIO = 0.42;        // 引き出し線の折れ位置（始点→終点の割合）
 
-// 各フィールドの引き出し線がカード上のどこを指すか（カード幅・高さに対する割合）
+// 各フィールドの引き出し線が指す、カード上の部位の高さ（カード高に対する割合）。
+// 値は config.js の TEXT_POS（mm / カード高 88mm）に対応させている。
+// 線はフィールドのある側（左/右）のカード辺に、この高さで接続する。
 const EDITOR_ANCHORS = {
   monster: {
-    name:   [0.56, 0.050],
-    cost:   [0.095, 0.075],
-    race:   [0.56, 0.100],
-    image:  [0.50, 0.360],
-    effect: [0.42, 0.700],
-    flavor: [0.50, 0.915],
-    atk:    [0.94, 0.140],
-    dirs:   [0.50, 0.975],
+    name:   0.045,  // カード名  (y 2.0mm + 文字高の半分)
+    cost:   0.072,  // コスト    (y 3.2mm)
+    race:   0.095,  // テーマ    (y 7.1mm)
+    image:  0.350,  // イラスト  (名前欄の下〜効果欄の上の中央)
+    atk:    0.145,  // パワー    (y 10.8mm)
+    effect: 0.740,  // 効果      (y 57.6mm〜フレーバー上端の中央)
+    flavor: 0.890,  // フレーバー(y 76.1〜80.9mm)
+    dirs:   0.965,  // 攻撃方向  (フッターボタン)
   },
   magic: {
-    name:    [0.56, 0.050],
-    cost:    [0.095, 0.075],
-    race:    [0.56, 0.100],
-    image:   [0.50, 0.300],
-    effect:  [0.42, 0.560],
-    effect2: [0.42, 0.810],
-    flavor:  [0.50, 0.966],
+    name:    0.045,  // カード名
+    cost:    0.072,  // コスト
+    race:    0.095,  // テーマ
+    image:   0.290,  // イラスト  (名前欄の下〜効果1欄の上の中央)
+    effect:  0.615,  // 効果1     (y 46.6mm + maxH 14.6mm の中央)
+    effect2: 0.860,  // 効果2     (y 68.4mm + maxH 14.6mm の中央)
+    flavor:  0.965,  // フレーバー(y 83.0〜87.0mm)
   },
 };
 
@@ -95,6 +97,7 @@ function renderForm() {
 
   if (cardType === 'monster') {
     left.innerHTML = `
+      ${nameField('例: 炎竜ヴァルカン')}
       <div class="ed-field" data-line="cost">
         <div class="ed-inline">
           <div class="ed-sub">
@@ -112,7 +115,6 @@ function renderForm() {
           </div>
         </div>
       </div>
-      ${nameField('例: 炎竜ヴァルカン')}
       ${raceField('例: ドラゴン族')}
       ${imageField}
     `;
@@ -140,6 +142,7 @@ function renderForm() {
     `;
   } else {
     left.innerHTML = `
+      ${nameField('例: 業火の呪文')}
       <div class="ed-field" data-line="cost">
         <div class="ed-sub" style="max-width:110px">
           <label>コスト</label>
@@ -148,7 +151,6 @@ function renderForm() {
                  oninput="clampNumberField(this, ${FIELD_LIMITS.cost.min}, ${FIELD_LIMITS.cost.max})">
         </div>
       </div>
-      ${nameField('例: 業火の呪文')}
       ${raceField('例: 呪術')}
       ${imageField}
     `;
@@ -309,26 +311,44 @@ function updateEditorLines() {
   svg.style.height = h + 'px';
 
   const anchors = EDITOR_ANCHORS[cardType] || {};
-  let html = '';
 
+  // 対象フィールドを左右に分けて収集（上から順）
+  const entries = { left: [], right: [] };
   stage.querySelectorAll('.ed-field[data-line]').forEach(field => {
     const key = field.dataset.line;
-    const a   = anchors[key];
-    if (!a) return;
-
-    const fr     = field.getBoundingClientRect();
+    if (anchors[key] == null) return;
     const isLeft = !!field.closest('#editor-left');
+    entries[isLeft ? 'left' : 'right'].push({ field, key, isLeft });
+  });
+
+  // 縦の経路線が重なったり交差したりしないよう、レーンを分けて折る。
+  // 左列: 線が上向きに伸びるため、下の項目ほどカード寄り（右側）で折る
+  // 右列: 線が下向きに伸びるため、上の項目ほどカード寄り（左側）で折る
+  const LANE_BASE = 16; // カード辺から最初のレーンまでの距離（px）
+  const LANE_STEP = 13; // レーン同士の間隔（px）
+  entries.left.forEach((e, i)  => { e.lane = entries.left.length - 1 - i; });
+  entries.right.forEach((e, i) => { e.lane = i; });
+
+  let html = '';
+  [...entries.left, ...entries.right].forEach(({ field, key, isLeft, lane }) => {
+    const a  = anchors[key];
+    const fr = field.getBoundingClientRect();
 
     // 始点: フィールドボックスのカード側の辺の中央
     const sx = (isLeft ? fr.right : fr.left) + ox;
     const sy = fr.top + fr.height / 2 + oy;
 
-    // 終点: カード上のアンカー位置
-    const ex = cr.left + a[0] * cr.width  + ox;
-    const ey = cr.top  + a[1] * cr.height + oy;
+    // 終点: カードの左右の辺 × 対象部位の高さ。
+    // （SVGはカードの背面にあるためカード内部までは引けない。
+    //   辺上の正しい高さに接続することで部位を指し示す）
+    const ex = (isLeft ? cr.left : cr.right) + ox;
+    const ey = cr.top + a * cr.height + oy;
+
+    // 折れ位置: カード辺から自分のレーン分だけ離した位置
+    const offset = LANE_BASE + lane * LANE_STEP;
+    const bend   = isLeft ? ex - offset : ex + offset;
 
     // カギ折れ線（水平 → 垂直 → 水平）
-    const bend = sx + (ex - sx) * LINE_BEND_RATIO;
     html += `
       <path class="ed-line" data-for="${key}"
             d="M ${sx} ${sy} L ${bend} ${sy} L ${bend} ${ey} L ${ex} ${ey}"/>
@@ -395,6 +415,23 @@ function setupEditorCardInteraction() {
     currentImgPos = IMG_POS_DEFAULT();
     refreshEditorPreview();
   });
+
+  // 画像ファイルをカード上にドロップしてイラスト登録
+  const wrap = document.getElementById('editor-card-wrap');
+  if (wrap) {
+    wrap.addEventListener('dragover', e => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+      e.preventDefault();
+      wrap.classList.add('drop-hover');
+    });
+    wrap.addEventListener('dragleave', () => wrap.classList.remove('drop-hover'));
+    wrap.addEventListener('drop', e => {
+      e.preventDefault();
+      wrap.classList.remove('drop-hover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file && handleImageFile(file)) editorDirty = true;
+    });
+  }
 }
 
 
@@ -570,6 +607,20 @@ async function saveCurrentCardToDB() {
       e.preventDefault();
       e.returnValue = '';
     }
+  });
+
+  // Ctrl+Enter（Mac は Cmd+Enter）で登録 / 更新
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+    if (appMode !== 'edit') return;
+    // パネル・ダイアログが開いているときは誤発火しない
+    const overlayOpen = ['db-panel', 'deck-panel', 'deck-dialog', 'sim-panel', 'analysis-panel']
+      .some(id => document.getElementById(id)?.style.display !== 'none');
+    if (overlayOpen) return;
+    const btn = document.getElementById('btn-save-one');
+    if (btn?.disabled) return; // 保存処理中の連打防止
+    e.preventDefault();
+    saveCurrentCardToDB();
   });
 
   // フォーカス中のフィールドの引き出し線をハイライト

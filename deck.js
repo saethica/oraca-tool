@@ -567,6 +567,32 @@ async function renameDeck() {
   showSaveToast(`デッキ名を「${newName}」に変更しました`);
 }
 
+// ─── デッキを複製 ─────────────────────────────
+async function duplicateDeck() {
+  if (!selectedDeckId) { alert('デッキを選択してください'); return; }
+  const deck = deckList.find(d => d.id === selectedDeckId);
+  if (!deck) return;
+
+  // 保留中の除外・枚数変更を確定してから、いま見えている内容で複製する
+  const ok = await flushPendingDeckChanges();
+  if (!ok) return;
+
+  const input = prompt('複製後のデッキ名を入力してください', `${deck.name}のコピー`);
+  if (input === null) return;
+  const newName = input.trim();
+  if (!newName) return;
+
+  const { data: newDeckId, error } = await sb.rpc('duplicate_deck', {
+    p_deck_id:  selectedDeckId,
+    p_new_name: newName,
+  });
+  if (error) { alert(`複製失敗: ${error.message}`); return; }
+
+  if (newDeckId) selectedDeckId = newDeckId; // 複製先を選択した状態で開き直す
+  showSaveToast(`デッキ「${newName}」を作成しました`);
+  await openDeckPanel();
+}
+
 // ─── カードをデッキから除外 ───────────────────
 // DBへは即送信せず保留。パネルを閉じる/デッキ切替時にまとめて反映する
 function removeCardFromDeck(deckCardId) {
@@ -878,12 +904,32 @@ function appendSimCard(wrap, dbCard, idx) {
   const H = Math.round(W * CH / CW);
   const scale = W / CW;
 
+  // 裏面から表面へめくれるフリップ構造
+  const flip = document.createElement('div');
+  flip.className = 'sim-flip';
+  flip.style.width  = W + 'px';
+  flip.style.height = H + 'px';
+
+  const inner = document.createElement('div');
+  inner.className = 'sim-flip-inner';
+  inner.style.animationDelay = `${idx * 90}ms`;
+
+  const back = document.createElement('div');
+  back.className = 'sim-flip-face sim-flip-back';
+
+  const front = document.createElement('div');
+  front.className = 'sim-flip-face sim-flip-front';
+
   const canvas  = document.createElement('canvas');
   canvas.width  = W;
   canvas.height = H;
   canvas.className = 'sim-hand-card';
-  canvas.style.animationDelay = `${idx * 90}ms`;
-  wrap.appendChild(canvas);
+
+  front.appendChild(canvas);
+  inner.appendChild(back);
+  inner.appendChild(front);
+  flip.appendChild(inner);
+  wrap.appendChild(flip);
 
   const card = dbCardToLocal(dbCard);
   if (dbCard.image_path && deckPreviewImgCache[dbCard.image_path]) {

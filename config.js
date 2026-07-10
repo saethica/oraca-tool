@@ -12,6 +12,29 @@ const DECK_TABLE       = 'r_deck';        // デッキテーブル
 const DECK_CARD_TABLE  = 'r_deck_card';   // デッキカードテーブル
 const FIELD_LIMIT_TABLE = 'm_field_limit'; // 入力上限マスタ
 
+// ─── テーマ（ライト / ダーク） ─────────────────
+const THEME_STORAGE_KEY = 'oraka-theme';
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const sw = document.getElementById('theme-switch');
+  if (sw) sw.checked = theme === 'dark';
+}
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch {}
+  applyTheme(next);
+}
+
+// 保存済み設定 > OSの配色設定 の優先順で初期テーマを決める
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_STORAGE_KEY); } catch {}
+  applyTheme(saved
+    || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+})();
+
 // ─── シート・カードサイズ ─────────────────────
 const SHEET_DPI        = 150;   // プレビュー表示 DPI
 const SHEET_MARGIN_MM  = 6;     // 用紙外周の余白（mm）

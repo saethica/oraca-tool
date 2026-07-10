@@ -8,6 +8,23 @@ let panelFilter      = { name: '', type: 'all', anima: false };
 let hoveredDbCardId  = null;
 const previewImgCache = {};
 
+// 一覧の表示形式（'table' | 'gallery'）。前回の選択を復元する
+let panelView = 'table';
+try { panelView = localStorage.getItem('oraka-panel-view') || 'table'; } catch {}
+
+function setPanelView(view, btn) {
+  panelView = view;
+  try { localStorage.setItem('oraka-panel-view', view); } catch {}
+  syncPanelViewButtons();
+  renderDBPanel();
+}
+
+function syncPanelViewButtons() {
+  document.querySelectorAll('.view-toggle-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === panelView)
+  );
+}
+
 // ─── パネルを開く ─────────────────────────────
 async function openDBPanel() {
   const panel = document.getElementById('db-panel');
@@ -116,6 +133,19 @@ function setPanelTypeFilter(type, btn) {
 function renderDBPanel() {
   const sorted = getFilteredCards();
   document.getElementById('db-panel-count').textContent = `${sorted.length}枚`;
+  syncPanelViewButtons();
+
+  // 表示形式に応じてテーブル / ギャラリーを切り替え
+  const tableEl   = document.getElementById('db-list-head')?.closest('table');
+  const galleryEl = document.getElementById('db-gallery');
+  if (panelView === 'gallery') {
+    if (tableEl)   tableEl.style.display   = 'none';
+    if (galleryEl) galleryEl.style.display = 'grid';
+    renderDBGallery(sorted, galleryEl);
+    return;
+  }
+  if (tableEl)   tableEl.style.display   = '';
+  if (galleryEl) galleryEl.style.display = 'none';
 
   const colDefs = [
     { key: 'class',      label: '種別',   width: '44px'  },
@@ -203,6 +233,69 @@ function renderDBPanel() {
   // 列幅リサイズを適用
   const table = document.getElementById('db-list-head')?.closest('table');
   makeTableResizable(table, 'oraka-col-widths-db');
+}
+
+// ─── ギャラリー表示（カード画像のグリッド + 3Dチルト） ──
+const GALLERY_CARD_W = 170;
+
+function renderDBGallery(cards, wrap) {
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  if (cards.length === 0) {
+    wrap.innerHTML = '<div class="db-loading" style="grid-column:1/-1">登録済みカードがありません</div>';
+    return;
+  }
+
+  const W = GALLERY_CARD_W;
+  const H = Math.round(W * CH / CW);
+  const scale = W / CW;
+
+  cards.forEach((dbCard, idx) => {
+    const item = document.createElement('div');
+    item.className = 'gallery-card';
+    item.style.animationDelay = `${Math.min(idx, 20) * 25}ms`;
+
+    const canvas  = document.createElement('canvas');
+    canvas.width  = W;
+    canvas.height = H;
+    item.appendChild(canvas);
+
+    const bar = document.createElement('div');
+    bar.className = 'gallery-actions';
+    bar.innerHTML = `
+      <button class="btn-db-copy"  onclick="copyCardToSheet('${dbCard.id}')">追加</button>
+      <button class="btn-deck-add" onclick="openAddToDeckDialog('${dbCard.id}', 1)">デッキへ</button>`;
+    item.appendChild(bar);
+    wrap.appendChild(item);
+
+    const card = dbCardToLocal(dbCard);
+    if (dbCard.image_path && previewImgCache[dbCard.image_path]) {
+      card._image = previewImgCache[dbCard.image_path];
+    }
+    drawPreviewCard(canvas, card, scale);
+
+    if (dbCard.image_path && !previewImgCache[dbCard.image_path]) {
+      loadCardImageFromStorage(dbCard.image_path).then(img => {
+        if (!img) return;
+        previewImgCache[dbCard.image_path] = img;
+        if (canvas.isConnected) {
+          card._image = img;
+          drawPreviewCard(canvas, card, scale);
+        }
+      });
+    }
+
+    // ホバーで右側の大プレビューを更新 + マウス位置に追従して傾ける
+    item.addEventListener('mouseenter', () => onRowHover(dbCard.id));
+    item.addEventListener('mousemove', e => {
+      const r  = item.getBoundingClientRect();
+      const rx = ((e.clientY - r.top)  / r.height - 0.5) * -14;
+      const ry = ((e.clientX - r.left) / r.width  - 0.5) *  14;
+      canvas.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.05)`;
+    });
+    item.addEventListener('mouseleave', () => { canvas.style.transform = ''; });
+  });
 }
 
 // ─── 列幅リサイズ（DB・デッキパネル共通） ─────

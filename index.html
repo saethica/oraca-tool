@@ -47,6 +47,13 @@
       </div>
 
       <div class="header-right">
+        <label class="theme-switch-label" title="ダークモード切替">
+          <span class="theme-switch-icon">🌙</span>
+          <span class="switch switch-sm">
+            <input type="checkbox" id="theme-switch" onchange="toggleTheme()">
+            <span class="switch-track"></span>
+          </span>
+        </label>
         <button class="btn-list" onclick="openDBPanel()">一覧</button>
         <span id="user-email-display" class="user-email-display"></span>
         <span id="admin-badge" class="admin-badge" style="display:none">管理者</span>
@@ -77,7 +84,7 @@
             <div class="editor-col" id="editor-left"></div>
             <div class="editor-card-wrap" id="editor-card-wrap">
               <canvas id="editor-card"></canvas>
-              <div class="editor-img-hint">イラスト：ドラッグで移動 ／ ホイールで拡大縮小 ／ ダブルクリックでリセット</div>
+              <div class="editor-img-hint">イラスト：画像をドロップで登録 ／ ドラッグで移動 ／ ホイールで拡大縮小 ／ ダブルクリックでリセット</div>
             </div>
             <div class="editor-col" id="editor-right"></div>
           </div>
@@ -86,7 +93,7 @@
         <div class="editor-footer">
           <div class="editor-footer-spacer"></div>
           <button class="btn-new" id="btn-new" onclick="newCard()">新規作成</button>
-          <button class="btn-save-one" id="btn-save-one" onclick="saveCurrentCardToDB()">登録</button>
+          <button class="btn-save-one" id="btn-save-one" title="Ctrl+Enter でも実行できます" onclick="saveCurrentCardToDB()">登録</button>
         </div>
 
       </section>
@@ -145,6 +152,10 @@
           <span class="switch switch-sm"><input type="checkbox" id="db-filter-anima" onchange="applyPanelFilter()"><span class="switch-track"></span></span>
           神獣のみ
         </label>
+        <div class="db-filter-type-group view-toggle-group">
+          <button class="db-filter-btn view-toggle-btn" data-view="table"   onclick="setPanelView('table',this)">一覧</button>
+          <button class="db-filter-btn view-toggle-btn" data-view="gallery" onclick="setPanelView('gallery',this)">ギャラリー</button>
+        </div>
       </div>
       <div class="db-panel-content">
         <div class="db-panel-body">
@@ -152,6 +163,7 @@
             <thead id="db-list-head"></thead>
             <tbody id="db-list-body"></tbody>
           </table>
+          <div id="db-gallery" class="db-gallery" style="display:none"></div>
         </div>
         <div class="db-panel-preview">
           <canvas id="db-preview-canvas"></canvas>
@@ -177,6 +189,7 @@
           <option value="">（デッキなし）</option>
         </select>
         <button class="btn-deck-rename" title="デッキ名を変更" onclick="renameDeck()">✎ 名前変更</button>
+        <button class="btn-deck-rename" title="このデッキを複製" onclick="duplicateDeck()">⧉ 複製</button>
         <div class="deck-filter-divider"></div>
         <input type="text" id="deck-filter-name" class="db-filter-input"
                placeholder="カード名で検索..." oninput="applyDeckFilter()">
@@ -216,7 +229,6 @@
         </label>
         <button class="btn-sim-draw" onclick="simRedraw()">引き直す</button>
         <button class="btn-sim-draw-one" onclick="simDrawOne()">1枚ドロー</button>
-        <button class="btn-sim-close" onclick="closeSimPanel()">閉じる</button>
       </div>
       <div class="sim-body">
         <div class="sim-main">
