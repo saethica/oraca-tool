@@ -47,12 +47,13 @@ function closeDBPanel() {
 }
 
 // ─── カード一覧 ⇄ デッキ一覧のタブ切り替え ────
-function switchPanelTab(target) {
+async function switchPanelTab(target) {
   if (target === 'deck') {
     closeDBPanel();
     openDeckPanel();
   } else {
-    closeDeckPanel();
+    const closed = await closeDeckPanel();
+    if (!closed) return; // 保存失敗時はデッキタブに留まる
     openDBPanel();
   }
 }

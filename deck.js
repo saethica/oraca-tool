@@ -14,9 +14,43 @@
      id       uuid primary key default gen_random_uuid(),
      deck_id  uuid references r_deck(id) on delete cascade,
      card_id  uuid references r_card(id) on delete cascade,
+     copies   integer not null default 1,
      added_at timestamptz default now(),
      unique(deck_id, card_id)
    );
+
+   ─── デッキパネルでの除外・枚数変更を1トランザクションで
+        まとめて反映するための RPC 関数（Supabase SQL Editor で一度実行） ───
+
+   create or replace function apply_deck_card_changes(
+     p_deck_id  uuid,
+     p_removals uuid[],
+     p_updates  jsonb   -- [{ "id": "<deck_card_id>", "copies": 2 }, ...]
+   ) returns void
+   language plpgsql
+   security definer
+   set search_path = public
+   as $$
+   begin
+     if not exists (
+       select 1 from r_deck where id = p_deck_id and user_id = auth.uid()::text
+     ) then
+       raise exception 'not authorized';
+     end if;
+
+     if p_removals is not null and array_length(p_removals, 1) > 0 then
+       delete from r_deck_card
+       where deck_id = p_deck_id and id = any(p_removals);
+     end if;
+
+     if p_updates is not null and jsonb_array_length(p_updates) > 0 then
+       update r_deck_card dc
+       set copies = (u->>'copies')::int
+       from jsonb_array_elements(p_updates) as u
+       where dc.deck_id = p_deck_id and dc.id = (u->>'id')::uuid;
+     end if;
+   end;
+   $$;
    ============================================= */
 
 // DECK_TABLE / DECK_CARD_TABLE は config.js で定義
@@ -31,11 +65,18 @@ let deckItemsByDeck     = {};
 let deckPreviewImgCache = {};
 let hoveredDeckCardId   = null;
 
+// パネル内での除外・枚数変更は即DB送信せず保留し、
+// パネルを閉じる/デッキ切替のタイミングで1回のRPCにまとめて送る
+let pendingRemovals     = new Set(); // deckCardId
+let pendingCopyChanges  = new Map(); // deckCardId -> copies
+
 // ─── デッキパネルを開く ───────────────────────
 async function openDeckPanel() {
   const panel = document.getElementById('deck-panel');
   panel.style.display = 'flex';
   hoveredDeckCardId = null;
+  pendingRemovals.clear();
+  pendingCopyChanges.clear();
 
   deckFilter = { name: '', type: 'all' };
   const nameEl = document.getElementById('deck-filter-name');
@@ -48,7 +89,7 @@ async function openDeckPanel() {
   document.getElementById('deck-panel-body').innerHTML =
     '<div class="deck-loading">読み込み中...</div>';
 
-  const { data: { user } } = await sb.auth.getUser();
+  const user = currentUser;
   if (!user) return;
 
   const { data: decks, error: deckErr } = await sb
@@ -113,16 +154,55 @@ function renderDeckSelector() {
   if (selectedDeckId) select.value = selectedDeckId;
 }
 
-function onDeckSelectorChange() {
-  selectedDeckId = document.getElementById('deck-selector')?.value || null;
+async function onDeckSelectorChange() {
+  const nextId = document.getElementById('deck-selector')?.value || null;
+  // 切替前に、いま選択中のデッキの保留分を確定させる
+  const ok = await flushPendingDeckChanges();
+  if (!ok) return; // 失敗時はセレクタを元のデッキに戻して中断（resync済み）
+
+  selectedDeckId = nextId;
   hoveredDeckCardId = null;
   hideDeckPreview();
   renderDeckPanel();
 }
 
+// ─── 保留中の除外・枚数変更を1回のRPCにまとめて送信 ───
+async function flushPendingDeckChanges() {
+  if (pendingRemovals.size === 0 && pendingCopyChanges.size === 0) return true;
+  if (!selectedDeckId) { pendingRemovals.clear(); pendingCopyChanges.clear(); return true; }
+
+  const removals = [...pendingRemovals];
+  // 除外予定のカードへの枚数変更は送らない
+  const updates = [...pendingCopyChanges]
+    .filter(([id]) => !pendingRemovals.has(id))
+    .map(([id, copies]) => ({ id, copies }));
+
+  const deckId = selectedDeckId;
+  pendingRemovals.clear();
+  pendingCopyChanges.clear();
+
+  const { error } = await sb.rpc('apply_deck_card_changes', {
+    p_deck_id:  deckId,
+    p_removals: removals,
+    p_updates:  updates,
+  });
+
+  if (error) {
+    alert(`保存に失敗しました: ${error.message}\nデッキの内容を最新の状態に戻します。`);
+    await openDeckPanel();
+    return false;
+  }
+
+  showSaveToast('デッキの変更を保存しました');
+  return true;
+}
+
 // ─── デッキパネルを閉じる ─────────────────────
-function closeDeckPanel() {
+async function closeDeckPanel() {
+  const ok = await flushPendingDeckChanges();
+  if (!ok) return false; // 保存失敗時はパネルを開いたままにする
   document.getElementById('deck-panel').style.display = 'none';
+  return true;
 }
 
 function handleDeckPanelOverlayClick(e) {
@@ -340,7 +420,7 @@ async function openAddToDeckDialog(cardId, copies = 1) {
   const label = document.getElementById('deck-dialog-copies');
   if (label) label.textContent = `${copies}枚を追加`;
 
-  const { data: { user } } = await sb.auth.getUser();
+  const user = currentUser;
   if (!user) { closeDeckDialog(); return; }
 
   const { data: decks } = await sb
@@ -375,7 +455,7 @@ async function submitAddToDeck() {
     return;
   }
 
-  const { data: { user } } = await sb.auth.getUser();
+  const user = currentUser;
   if (!user) return;
 
   let deckId   = selectedId;
@@ -501,7 +581,7 @@ async function exportDeckPNG() {
 // ─── デッキ内カードの枚数を増減 ───────────────
 const MAX_DECK_COPIES = 3;
 
-async function changeDeckCardCopies(deckCardId, delta) {
+function changeDeckCardCopies(deckCardId, delta) {
   const items = deckItemsByDeck[selectedDeckId] || [];
   const item  = items.find(i => i.deckCardId === deckCardId);
   if (!item) return;
@@ -509,13 +589,9 @@ async function changeDeckCardCopies(deckCardId, delta) {
   const newCopies = Math.min(MAX_DECK_COPIES, Math.max(1, (item.copies ?? 1) + delta));
   if (newCopies === item.copies) return;
 
-  const { error } = await sb
-    .from(DECK_CARD_TABLE)
-    .update({ copies: newCopies })
-    .eq('id', deckCardId);
-  if (error) { alert(`枚数変更失敗: ${error.message}`); return; }
-
+  // DBへは即送信せず保留。パネルを閉じる/デッキ切替時にまとめて反映する
   item.copies = newCopies;
+  pendingCopyChanges.set(deckCardId, newCopies);
   renderDeckPanel();
 }
 
@@ -542,10 +618,17 @@ async function renameDeck() {
 }
 
 // ─── カードをデッキから除外 ───────────────────
-async function removeCardFromDeck(deckCardId) {
-  const { error } = await sb.from(DECK_CARD_TABLE).delete().eq('id', deckCardId);
-  if (error) { alert(`除外失敗: ${error.message}`); return; }
-  await openDeckPanel();
+// DBへは即送信せず保留。パネルを閉じる/デッキ切替時にまとめて反映する
+function removeCardFromDeck(deckCardId) {
+  pendingCopyChanges.delete(deckCardId);
+  pendingRemovals.add(deckCardId);
+
+  const items = deckItemsByDeck[selectedDeckId];
+  if (items) {
+    const idx = items.findIndex(i => i.deckCardId === deckCardId);
+    if (idx !== -1) items.splice(idx, 1);
+  }
+  renderDeckPanel();
 }
 
 // ─── デッキを削除 ─────────────────────────────
@@ -554,6 +637,11 @@ async function deleteDeck(deckId) {
   if (!confirm(`デッキ「${deckName}」を削除しますか？\nカード本体はDBから削除されません。`)) return;
   const { error } = await sb.from(DECK_TABLE).delete().eq('id', deckId);
   if (error) { alert(`削除失敗: ${error.message}`); return; }
+  // カスケード削除されるため、このデッキに対する保留分は破棄する
+  if (deckId === selectedDeckId) {
+    pendingRemovals.clear();
+    pendingCopyChanges.clear();
+  }
   // 削除後は先頭デッキに切り替え
   selectedDeckId = null;
   showSaveToast(`デッキ「${deckName}」を削除しました`);

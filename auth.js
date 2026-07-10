@@ -11,6 +11,11 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // ─── タブ状態 ─────────────────────────────────
 let authMode = 'login'; // 'login' | 'signup'
 
+// ログイン中のユーザー情報をキャッシュ（onAuthStateChangeで更新）。
+// sb.auth.getUser() は毎回Authサーバーへ問い合わせる（≠getSessionのローカル読み取り）ため、
+// 各操作のたびに呼ぶと無駄なネットワーク往復が増える。ここに保持した値を使い回す。
+let currentUser = null;
+
 function setAuthMode(mode) {
   authMode = mode;
   document.querySelectorAll('.auth-tab').forEach(t =>
@@ -90,6 +95,7 @@ async function signOut() {
 
 // ─── UI 表示制御 ──────────────────────────────
 function showApp(user) {
+  currentUser = user;
   window.isAdmin = ADMIN_EMAILS.includes(user.email);
   document.getElementById('auth-overlay').style.display = 'none';
   document.getElementById('app-root').style.display     = 'contents'; // 透過ラッパー：子要素が body 直下扱いになる
@@ -100,6 +106,7 @@ function showApp(user) {
 }
 
 function showAuthOverlay() {
+  currentUser = null;
   window.isAdmin = false;
   document.getElementById('auth-overlay').style.display = 'flex';
   document.getElementById('app-root').style.display     = 'none';

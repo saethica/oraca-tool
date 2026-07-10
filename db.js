@@ -70,7 +70,7 @@ function buildRow(card, imagePath) {
 
 // ─── 1枚のカードを INSERT ────────────────────
 async function saveCardToDB(card) {
-  const { data: { user } } = await sb.auth.getUser();
+  const user = currentUser;
   if (!user) return { error: new Error('ログインが必要です') };
 
   let imagePath = card._imagePath || null;
@@ -86,7 +86,7 @@ async function saveCardToDB(card) {
 
 // ─── 既存レコードを UPDATE ───────────────────
 async function updateCardInDB(card) {
-  const { data: { user } } = await sb.auth.getUser();
+  const user = currentUser;
   if (!user) return { error: new Error('ログインが必要です') };
 
   let imagePath = card._imagePath || null;
