@@ -40,7 +40,7 @@ const EDITOR_ANCHORS = {
     race:   0.095,  // テーマ    (y 7.1mm)
     image:  0.350,  // イラスト  (名前欄の下〜効果欄の上の中央)
     atk:    0.145,  // パワー    (y 10.8mm)
-    effect: 0.740,  // 効果      (y 57.6mm〜フレーバー上端の中央)
+    effect: 0.747,  // 効果      (y 55.4mm〜フレーバー上端の中央、ラベル廃止分繰り上げ)
     flavor: 0.890,  // フレーバー(y 76.1〜80.9mm)
     dirs:   0.965,  // 攻撃方向  (フッターボタン)
   },
@@ -49,8 +49,8 @@ const EDITOR_ANCHORS = {
     cost:    0.072,  // コスト
     race:    0.095,  // テーマ
     image:   0.290,  // イラスト  (名前欄の下〜効果1欄の上の中央)
-    effect:  0.615,  // 効果1     (y 46.6mm + maxH 14.6mm の中央)
-    effect2: 0.860,  // 効果2     (y 68.4mm + maxH 14.6mm の中央)
+    effect:  0.597,  // 効果1     (y 43.9mm + maxH 17.3mm の中央、ラベル廃止分繰り上げ)
+    effect2: 0.845,  // 効果2     (y 65.7mm + maxH 17.3mm の中央、ラベル廃止分繰り上げ)
     flavor:  0.965,  // フレーバー(y 83.0〜87.0mm)
   },
 };
@@ -72,7 +72,7 @@ function renderForm() {
   const nameField = ph => `
     <div class="ed-field" data-line="name">
       <label>カード名 <span class="ed-counter" id="cnt-name"></span></label>
-      <input type="text" id="f-name" placeholder="${ph}" maxlength="${FIELD_LIMITS.name.maxLength}">
+      <input type="text" id="f-name" data-limit-key="name" placeholder="${ph}" maxlength="${FIELD_LIMITS.name.maxLength}">
     </div>`;
 
   const imageField = `
@@ -85,15 +85,22 @@ function renderForm() {
   const raceField = ph => `
     <div class="ed-field" data-line="race">
       <label>テーマ <span class="ed-counter" id="cnt-race"></span></label>
-      <input type="text" id="f-race" placeholder="${ph}" maxlength="${FIELD_LIMITS.race.maxLength}">
+      <input type="text" id="f-race" data-limit-key="race" placeholder="${ph}" maxlength="${FIELD_LIMITS.race.maxLength}">
     </div>`;
 
   const flavorField = `
     <div class="ed-field" data-line="flavor">
       <label>フレーバーテキスト <span class="ed-counter" id="cnt-flavor"></span></label>
-      <textarea id="f-flavor" rows="2" maxlength="${FIELD_LIMITS.flavor.maxLength}"
+      <textarea id="f-flavor" data-limit-key="flavor" rows="2" maxlength="${FIELD_LIMITS.flavor.maxLength}"
                 placeholder="カードの世界観を表す一文（任意）"></textarea>
     </div>`;
+
+  // 効果欄の入力ヒント（発動条件・箇条書き表現のタグ記法）
+  const effectHint = `
+    <p class="ed-hint">
+      <code>&lt;item&gt;&lt;if&gt;発動条件&lt;/if&gt;\n・効果1\n・効果2&lt;/item&gt;</code>
+      と書くと「【発動条件】→箇条書き」の形式で表示されます（省略時は通常の文章表示）
+    </p>`;
 
   if (cardType === 'monster') {
     left.innerHTML = `
@@ -127,8 +134,9 @@ function renderForm() {
       </div>
       <div class="ed-field" data-line="effect">
         <label>効果 <span class="ed-counter" id="cnt-effect"></span></label>
-        <textarea id="f-effect" rows="4" maxlength="${FIELD_LIMITS.effect.maxLength}"
+        <textarea id="f-effect" data-limit-key="effect" rows="4" maxlength="${EFFECT_RAW_MAXLENGTH}"
                   placeholder="このモンスターの効果を入力..."></textarea>
+        ${effectHint}
       </div>
       ${flavorField}
       <div class="ed-field" data-line="dirs">
@@ -157,13 +165,15 @@ function renderForm() {
     right.innerHTML = `
       <div class="ed-field" data-line="effect">
         <label>効果 1 <span class="badge badge-top">上半分</span> <span class="ed-counter" id="cnt-effect"></span></label>
-        <textarea id="f-effect" rows="3" maxlength="${FIELD_LIMITS.effect.maxLength}"
+        <textarea id="f-effect" data-limit-key="effect" rows="3" maxlength="${EFFECT_RAW_MAXLENGTH}"
                   placeholder="魔法の効果を入力..."></textarea>
+        ${effectHint}
       </div>
       <div class="ed-field" data-line="effect2">
         <label>効果 2 <span class="badge badge-bottom">下半分</span> <span class="ed-counter" id="cnt-effect2"></span></label>
-        <textarea id="f-effect2" rows="3" maxlength="${FIELD_LIMITS.effect2.maxLength}"
+        <textarea id="f-effect2" data-limit-key="effect2" rows="3" maxlength="${EFFECT_RAW_MAXLENGTH}"
                   placeholder="トラップの効果を入力..."></textarea>
+        ${effectHint}
       </div>
       ${flavorField}
     `;
@@ -188,16 +198,36 @@ function renderForm() {
    文字数カウンター・数値入力の上限クランプ
    ============================================= */
 
-// maxlength付きフィールドの現在値をラベル横のカウンターに反映する
+// 効果欄はタグ込みの生入力になるため、native maxlength では正しく
+// 上限を強制できない（<item><if>...タグ分だけ多く打てる必要がある）。
+// そのためタグ入力の余地を見て緩めの安全上限だけ設定し、
+// 実際の上限判定は「表示される本文の文字数」（visibleEffectLength）で行う
+const EFFECT_RAW_MAXLENGTH = 2000;
+
+// 表示される本文の文字数（タグを除く）を数える対象のフィールド
+const VISIBLE_COUNT_LIMIT_KEYS = new Set(['effect', 'effect2']);
+
+// data-limit-key付きフィールドの現在値をラベル横のカウンターに反映する
 function updateFieldCounter(el) {
-  if (!el || el.maxLength == null || el.maxLength < 0) return;
+  if (!el) return;
+  const limitKey = el.dataset.limitKey;
+  if (!limitKey) return;
+  const limit = FIELD_LIMITS[limitKey]?.maxLength;
+  if (limit == null) return;
+
+  const len = VISIBLE_COUNT_LIMIT_KEYS.has(limitKey)
+    ? visibleEffectLength(el.value)
+    : el.value.length;
+
   const counter = el.closest('.ed-field')?.querySelector('.ed-counter');
-  if (counter) counter.textContent = `${el.value.length}/${el.maxLength}`;
+  if (!counter) return;
+  counter.textContent = `${len}/${limit}`;
+  counter.classList.toggle('over-limit', len > limit);
 }
 
 // renderForm直後・editCardでの値復元後に、全カウンターを現在値で初期化する
 function initFieldCounters() {
-  document.querySelectorAll('#editor-left [maxlength], #editor-right [maxlength]')
+  document.querySelectorAll('#editor-left [data-limit-key], #editor-right [data-limit-key]')
     .forEach(updateFieldCounter);
 }
 
@@ -557,9 +587,23 @@ function newCard() {
    カードのDB登録 / 更新
    ============================================= */
 
+// 効果テキストの表示文字数が上限を超えていないか確認する（タグ自体は上限に含めない）
+function validateEffectLimits(card) {
+  if (visibleEffectLength(card.effect) > FIELD_LIMITS.effect.maxLength) {
+    showSaveToast(`効果の本文が${FIELD_LIMITS.effect.maxLength}文字を超えています`, true);
+    return false;
+  }
+  if (card.type === 'magic' && visibleEffectLength(card.effect2) > FIELD_LIMITS.effect2.maxLength) {
+    showSaveToast(`効果2の本文が${FIELD_LIMITS.effect2.maxLength}文字を超えています`, true);
+    return false;
+  }
+  return true;
+}
+
 async function saveCurrentCardToDB() {
   const btn  = document.getElementById('btn-save-one');
   const card = readFormCard();
+  if (!validateEffectLimits(card)) return;
 
   if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
   try {

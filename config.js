@@ -75,25 +75,24 @@ const TEXT_FILL_COLOR    = '#000000';  // 文字色
 const TEXT_STROKE_COLOR  = '#ffffff';  // 縁取り色
 const TEXT_OUTLINE_RATIO = 0.00;     // 縁取り幅 = フォントサイズ × この比率（0=無効）
 
-// テキスト位置（mm単位、カード左上が原点）
+// テキスト位置（mm単位、カード左上が原点）。
+// name/race の x はコストバッジを避けて動的に決まるため持たない（main.js の nameCenterX 参照）。
+// 効果ラベルは廃止し、ラベルが占めていた分そのまま本文の開始位置に充てている
 const TEXT_POS = {
   monster: {
     cost:        { x:  6.0, y: 3.2 },
-    name:        { x: 35.5, y: 2.0 },
-    race:        { x: 35.5, y: 7.1 },
+    name:        { y: 2.0 },
+    race:        { y: 7.1 },
     atk:         { x: 60.6, y: 10.8 },
-    effectLabel: { x:  1.7, y: 55.4 },
-    effectText:  { x:  2.4, y: 57.6, maxW: 58.3, lineH: 2.4 },
+    effectText:  { x:  2.4, y: 55.4, maxW: 58.3, lineH: 2.4 },
     flavorText:  { x: 31.5, y: 80.9, maxW: 58.3, lineH: 2.4, maxH: 4.8 },
   },
   magic: {
     cost:         { x:  6.0, y: 3.2 },
-    name:         { x: 35.5, y: 2.0 },
-    race:         { x: 35.5, y: 7.1 },
-    effect1Label: { x:  2.4, y: 43.9 },
-    effect1Text:  { x:  2.4, y: 46.6, maxW: 58.3, lineH: 2.4, maxH: 14.6 },
-    effect2Label: { x:  2.4, y: 65.7 },
-    effect2Text:  { x:  2.4, y: 68.4, maxW: 58.3, lineH: 2.4, maxH: 14.6 },
+    name:         { y: 2.0 },
+    race:         { y: 7.1 },
+    effect1Text:  { x:  2.4, y: 43.9, maxW: 58.3, lineH: 2.4, maxH: 17.3 },
+    effect2Text:  { x:  2.4, y: 65.7, maxW: 58.3, lineH: 2.4, maxH: 17.3 },
     // 効果2の下の余白に収まるよう、y は文字エリアの下端（上方向に maxH ぶん描画）
     flavorText:   { x: 31.5, y: 87.0, maxW: 58.3, lineH: 2.2, maxH: 4.0 },
   },
@@ -109,7 +108,6 @@ const FONT_SIZE = {
   name:        22,  // カード名
   race:        12,  // テーマ
   atk:         28,  // パワー
-  effectLabel: 10,  // 効果ラベル
   effectText:  12,  // 効果テキスト（モンスター）
   magicText:   12,  // 効果テキスト（魔法）
   flavorText:  10,  // フレーバーテキスト
@@ -135,7 +133,7 @@ const FIELD_LIMITS = {
   atk:     { min: 0, max: 9999 },  // パワー: 4桁
   name:    { maxLength: 14  },     // カード名: 14桁
   race:    { maxLength: 23  },     // テーマ: 23桁
-  effect:  { maxLength: 196 },     // 効果（モンスター）/ 効果1（魔法）: 196桁
+  effect:  { maxLength: 224 },     // 効果（モンスター）/ 効果1（魔法）: 224桁
   effect2: { maxLength: 140 },     // 効果2（魔法）: 140桁
   flavor:  { maxLength: 68  },     // フレーバーテキスト: 68桁
 };
@@ -148,11 +146,22 @@ async function loadFieldLimitsFromDB() {
     console.warn('入力上限の取得に失敗、フォールバック値を使用します:', error?.message);
     return;
   }
+  if (data.length === 0) {
+    // エラーにはならないが、テーブルが空 or RLSで全行フィルタされた場合はここに来る。
+    // フォールバック値のまま動いてしまうため、気づけるよう明示的に警告しておく
+    console.warn(
+      `m_field_limit が0件でした。テーブルが空か、RLSで読み取りできない可能性があります。` +
+      `フォールバック値を使用します。`
+    );
+    return;
+  }
   data.forEach(row => {
     FIELD_LIMITS[row.field_key] = row.kind === 'range'
       ? { min: row.min_value ?? 0, max: row.max_value }
       : { maxLength: row.max_value };
   });
-  // 既にエディタが表示済みなら、取得した上限で描き直す
-  if (document.getElementById('editor-left')?.innerHTML) renderForm();
+  // 既にエディタが表示済みなら、取得した上限で描き直す。
+  // ただし、この取得は非同期でユーザーの入力開始と競合しうるため、
+  // 編集中（editorDirty）の場合は再描画で入力内容を消さないようスキップする
+  if (document.getElementById('editor-left')?.innerHTML && !editorDirty) renderForm();
 }

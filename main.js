@@ -223,33 +223,228 @@ function updateChips() {
  * @param {number} lineH   - 行間（px）
  * @param {number} maxH    - 描画エリアの最大高さ（px）、はみ出したら「…」で打ち切り
  */
-function wrapText(ctx, text, x, y, maxW, lineH, maxH) {
+// 行頭に来てはいけない文字（句読点・閉じ括弧・小書き文字・長音など）。
+// 折り返し時にこれらが次行の先頭に来る場合は、前の行の末尾へ送る（禁則処理）
+const NO_LINE_START_CHARS = new Set(
+  '。、，．,.!?！？」』）)]｝}】〉》〕:;・ー' +
+  'ゝゞぁぃぅぇぉっゃゅょァィゥェォッャュョヵヶ'
+);
+
+// 数値（符号つき可）を強調表示するため、太字ぶんのフォントを作る
+function boldVariantOf(font) {
+  return /\bbold\b/.test(font) ? font : `bold ${font}`;
+}
+
+// テキストを「数値（[+-]?\d+）は分割不可能な1トークン」「それ以外は1文字ずつ」
+// のユニット列に変換する。数値トークンは行の途中で分割されず、太字で描画される。
+// emphasize=false のときは数値強調をせず、全文字を1文字ずつのユニットにする
+// （フレーバーテキストなど、数値を強調したくない文章向け）
+function tokenizeForEmphasis(text, emphasize = true) {
+  if (!emphasize) return [...text].map(ch => ({ str: ch, bold: false }));
+
+  const units = [];
+  const re = /[+-]?\d+/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    for (const ch of text.slice(last, m.index)) units.push({ str: ch, bold: false });
+    units.push({ str: m[0], bold: true });
+    last = re.lastIndex;
+  }
+  for (const ch of text.slice(last)) units.push({ str: ch, bold: false });
+  return units;
+}
+
+// emphasizeNumbers=false を渡すと数値強調をしない（フレーバーテキスト用）
+function wrapText(ctx, text, x, y, maxW, lineH, maxH, emphasizeNumbers = true) {
   if (!text) return;
 
-  const stroke = TEXT_OUTLINE_RATIO > 0;
-  let line = '';
-  let ly   = y;
+  const baseFont = ctx.font;
+  const boldFont = boldVariantOf(baseFont);
+  const stroke   = TEXT_OUTLINE_RATIO > 0;
 
-  for (const ch of text) {
-    if (ch === '\n' || ctx.measureText(line + ch).width > maxW) {
-      if (ly + lineH > y + maxH) {
-        if (stroke) ctx.strokeText(line + '…', x, ly);
-        ctx.fillText(line + '…', x, ly);
-        return;
-      }
-      if (stroke) ctx.strokeText(line, x, ly);
-      ctx.fillText(line, x, ly);
-      line = ch === '\n' ? '' : ch;
-      ly  += lineH;
+  const widthOf = (str, bold) => {
+    ctx.font = bold ? boldFont : baseFont;
+    return ctx.measureText(str).width;
+  };
+  const draw = (segments, atY) => {
+    let dx = x;
+    for (const seg of segments) {
+      ctx.font = seg.bold ? boldFont : baseFont;
+      if (stroke) ctx.strokeText(seg.str, dx, atY);
+      ctx.fillText(seg.str, dx, atY);
+      dx += ctx.measureText(seg.str).width;
+    }
+    ctx.font = baseFont;
+  };
+
+  let segs  = [];
+  let segsW = 0;
+  let ly    = y;
+
+  for (const unit of tokenizeForEmphasis(text, emphasizeNumbers)) {
+    if (unit.str === '\n') {
+      if (ly + lineH > y + maxH) { draw([...segs, { str: '…', bold: false }], ly); return; }
+      draw(segs, ly);
+      segs = []; segsW = 0; ly += lineH;
+      continue;
+    }
+
+    const w = widthOf(unit.str, unit.bold);
+    if (segsW + w > maxW) {
+      // 禁則文字は行頭に置かず、はみ出しても前の行の末尾に付ける（数値トークンは対象外）
+      const kinsoku = !unit.bold && NO_LINE_START_CHARS.has(unit.str);
+      const toDraw  = kinsoku ? [...segs, unit] : segs;
+
+      if (ly + lineH > y + maxH) { draw([...toDraw, { str: '…', bold: false }], ly); return; }
+      draw(toDraw, ly);
+      segs  = kinsoku ? [] : [unit];
+      segsW = kinsoku ? 0 : w;
+      ly   += lineH;
     } else {
-      line += ch;
+      segs.push(unit);
+      segsW += w;
     }
   }
 
-  if (line && ly <= y + maxH) {
-    if (stroke) ctx.strokeText(line, x, ly);
-    ctx.fillText(line, x, ly);
+  if (segs.length && ly <= y + maxH) draw(segs, ly);
+}
+
+/**
+ * 先頭行には firstPrefix、折り返した2行目以降には contPrefix
+ * （firstPrefixと同じ幅のインデント）を付けて禁則処理付きで描画する。
+ * 箇条書きの「矢印は最初の行だけ、続きはインデントで揃える」表現に使う。
+ * 本文中の数値（[+-]?\d+）は太字で強調される。
+ *
+ * @returns {number} 描画後の次のY座標
+ */
+function wrapTextIndented(ctx, text, x, y, maxW, lineH, maxH, firstPrefix, contPrefix) {
+  const baseFont = ctx.font;
+  const boldFont = boldVariantOf(baseFont);
+  const stroke   = TEXT_OUTLINE_RATIO > 0;
+
+  const widthOf = (str, bold) => {
+    ctx.font = bold ? boldFont : baseFont;
+    return ctx.measureText(str).width;
+  };
+  const draw = (segments, atY) => {
+    let dx = x;
+    for (const seg of segments) {
+      ctx.font = seg.bold ? boldFont : baseFont;
+      if (stroke) ctx.strokeText(seg.str, dx, atY);
+      ctx.fillText(seg.str, dx, atY);
+      dx += ctx.measureText(seg.str).width;
+    }
+    ctx.font = baseFont;
+  };
+
+  let ly    = y;
+  let segs  = [{ str: firstPrefix, bold: false }];
+  let segsW = widthOf(firstPrefix, false);
+
+  for (const unit of tokenizeForEmphasis(text)) {
+    const w = widthOf(unit.str, unit.bold);
+    if (segsW + w > maxW) {
+      const kinsoku = !unit.bold && NO_LINE_START_CHARS.has(unit.str);
+      if (kinsoku) { segs.push(unit); segsW += w; }
+
+      if (ly + lineH > y + maxH) { draw(segs, ly); return ly + lineH; }
+      draw(segs, ly);
+      ly += lineH;
+      segs  = [{ str: contPrefix, bold: false }];
+      segsW = widthOf(contPrefix, false);
+      if (!kinsoku) { segs.push(unit); segsW += w; }
+    } else {
+      segs.push(unit);
+      segsW += w;
+    }
   }
+
+  // プレフィックスだけ（実質空）の行は描画しない
+  if (segs.length > 1 && ly + lineH <= y + maxH) { draw(segs, ly); ly += lineH; }
+
+  return ly;
+}
+
+// 効果テキストの <item>/<if> タグをパースする。
+// <item> が無ければ null を返し、呼び出し側は従来通りの段落表示にフォールバックする。
+//   <item>
+//     <if>発動条件</if>
+//     ・効果1
+//     ・効果2
+//   </item>
+function parseEffectItems(text) {
+  if (!text || !/<item>/.test(text)) return null;
+
+  const items = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/g;
+  let m;
+  while ((m = itemRe.exec(text))) {
+    let body = m[1];
+    let condition = null;
+
+    const ifMatch = /<if>([\s\S]*?)<\/if>/.exec(body);
+    if (ifMatch) {
+      condition = ifMatch[1].trim();
+      body = body.slice(0, ifMatch.index) + body.slice(ifMatch.index + ifMatch[0].length);
+    }
+
+    const effects = body.split('\n')
+      .map(l => l.trim())
+      .filter(l => l.length > 0)
+      .map(l => l.replace(/^[・\-]\s*/, '')); // 先頭の ・ や - は描画側で付け直すため除去
+
+    if (condition || effects.length > 0) items.push({ condition, effects });
+  }
+  return items.length > 0 ? items : null;
+}
+
+// 効果テキストとして実際にカードへ表示される文字数（タグを除いた本文のみ）。
+// 文字数カウンター・上限チェックで使う
+function visibleEffectLength(text) {
+  if (!text) return 0;
+  const items = parseEffectItems(text);
+  if (!items) return text.length;
+  let n = 0;
+  for (const { condition, effects } of items) {
+    if (condition) n += condition.length;
+    for (const e of effects) n += e.length;
+  }
+  return n;
+}
+
+/**
+ * 効果テキストを描画する。<item>/<if> タグがあれば
+ * 「【発動条件】→ ・効果1 ・効果2」の箇条書き形式、
+ * 無ければ従来通りの折り返し段落として描画する
+ */
+function drawEffectText(ctx, text, x, y, maxW, lineH, maxH, fontFamily, fontSizePx) {
+  const items = parseEffectItems(text);
+  if (!items) {
+    wrapText(ctx, text, x, y, maxW, lineH, maxH);
+    return;
+  }
+
+  const bottom = y + maxH;
+  let ly = y;
+
+  items.forEach((item, itemIdx) => {
+    if (ly >= bottom) return;
+
+    if (item.condition) {
+      ctx.font = `bold ${fontSizePx}px '${fontFamily}', sans-serif`;
+      ly = wrapTextIndented(ctx, `【${item.condition}】`, x, ly, maxW, lineH, bottom - ly, '', '　');
+    }
+
+    ctx.font = `${fontSizePx}px '${fontFamily}', sans-serif`;
+    item.effects.forEach((effect, i) => {
+      if (ly >= bottom) return;
+      const firstPrefix = '　・';
+      ly = wrapTextIndented(ctx, effect, x, ly, maxW, lineH, bottom - ly, firstPrefix, '　');
+    });
+
+    // 項目間の余白（最後の項目の後ろには入れない）
+    if (itemIdx < items.length - 1) ly += lineH * 0.3;
+  });
 }
 
 function fillTextOutlined(ctx, text, x, y) {
@@ -299,6 +494,19 @@ function truncateName(ctx, name, maxW) {
   let nm = name;
   while (ctx.measureText(nm).width > maxW && nm.length > 1) nm = nm.slice(0, -1);
   return nm.length < name.length ? nm + '…' : nm;
+}
+
+// カード名・テーマの中心位置（mm）。コストの丸バッジ（cx=6, r=4.5mm → 右端10.5mm）
+// と重ならないよう、通常はカード中心だがテキストが長い場合は右へ寄せる
+const NAME_CENTER_DEFAULT_MM = 31.5; // カード中心（63mm ÷ 2）
+const NAME_SAFE_LEFT_MM      = 12.0; // コストバッジの右端(10.5mm) + 余白
+
+function nameCenterX(ctx, text) {
+  const halfWidthMM = (ctx.measureText(text).width / MM) / 2;
+  const defaultLeftEdge = NAME_CENTER_DEFAULT_MM - halfWidthMM;
+  return defaultLeftEdge >= NAME_SAFE_LEFT_MM
+    ? NAME_CENTER_DEFAULT_MM
+    : NAME_SAFE_LEFT_MM + halfWidthMM;
 }
 
 // SVG要素 (<path>/<rect>/<circle>) を Path2D に変換する
@@ -500,34 +708,38 @@ function drawMonsterCard(ctx, card, x, y) {
   ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign     = 'center';
   ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - NAME_MAX_W_PAD), px(tp.name.x), px(tp.name.y));
+  {
+    const nameText = truncateName(ctx, card.name, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, nameText, px(nameCenterX(ctx, nameText)), px(tp.name.y));
+  }
   ctx.letterSpacing = '0px';
 
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - NAME_MAX_W_PAD), px(tp.race.x), px(tp.race.y));
+  if (card.race) {
+    const raceText = truncateName(ctx, card.race, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, raceText, px(nameCenterX(ctx, raceText)), px(tp.race.y));
+  }
 
   ctx.lineWidth = FONT_SIZE.atk * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.atk}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'right';
   fillTextOutlined(ctx, String(card.atk), px(tp.atk.x), px(tp.atk.y));
 
-  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '効果', px(tp.effectLabel.x), px(tp.effectLabel.y));
-
   if (card.effect) {
     ctx.lineWidth    = FONT_SIZE.effectText * TEXT_OUTLINE_RATIO;
     ctx.font         = `${FONT_SIZE.effectText}px '${FONT_FAMILY}', sans-serif`;
+    ctx.textAlign    = 'left';
     ctx.textBaseline = 'top';
     const flvRes = card.flavor ? Math.round(tp.effectText.lineH * MM * 3) : 0;
-    wrapText(ctx, card.effect,
+    drawEffectText(ctx, card.effect,
       px(tp.effectText.x), px(tp.effectText.y),
       px(tp.effectText.maxW), px(tp.effectText.lineH),
-      px(tp.flavorText.y) - px(tp.effectText.y) - flvRes
+      px(tp.flavorText.y) - px(tp.effectText.y) - flvRes,
+      FONT_FAMILY, FONT_SIZE.effectText
     );
   }
 
@@ -540,7 +752,8 @@ function drawMonsterCard(ctx, card, x, y) {
       px(tp.flavorText.x),
       px(tp.flavorText.y) - px(tp.flavorText.maxH),
       px(tp.flavorText.maxW), px(tp.flavorText.lineH),
-      px(tp.flavorText.maxH)
+      px(tp.flavorText.maxH),
+      false // フレーバーテキストは数値強調しない
     );
   }
 
@@ -625,46 +838,47 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.font          = `bold ${FONT_SIZE.name}px '${FONT_FAMILY}', serif`;
   ctx.textAlign     = 'center';
   ctx.letterSpacing = `${NAME_LETTER_SPACING}px`;
-  fillTextOutlined(ctx, truncateName(ctx, card.name, W - NAME_MAX_W_PAD), px(tp.name.x), px(tp.name.y));
+  {
+    const nameText = truncateName(ctx, card.name, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, nameText, px(nameCenterX(ctx, nameText)), px(tp.name.y));
+  }
   ctx.letterSpacing = '0px';
 
   // テーマ（中央）
   ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
   ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) fillTextOutlined(ctx, truncateName(ctx, card.race, W - NAME_MAX_W_PAD), px(tp.race.x), px(tp.race.y));
+  if (card.race) {
+    const raceText = truncateName(ctx, card.race, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, raceText, px(nameCenterX(ctx, raceText)), px(tp.race.y));
+  }
 
-  // ボックス1: 魔法効果
-  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
   ctx.textAlign    = 'left';
   ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '魔法効果', px(tp.effect1Label.x), px(tp.effect1Label.y));
+
+  // ボックス1: 魔法効果
   if (card.effect) {
     ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
     ctx.font         = `${FONT_SIZE.magicText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect,
+    drawEffectText(ctx, card.effect,
       px(tp.effect1Text.x), px(tp.effect1Text.y),
       px(tp.effect1Text.maxW), px(tp.effect1Text.lineH),
-      px(tp.effect1Text.maxH)
+      px(tp.effect1Text.maxH),
+      FONT_FAMILY, FONT_SIZE.magicText
     );
   }
 
   // ボックス2: 罠効果
-  ctx.lineWidth    = FONT_SIZE.effectLabel * TEXT_OUTLINE_RATIO;
-  ctx.font         = `${FONT_SIZE.effectLabel}px '${FONT_FAMILY}', sans-serif`;
-  ctx.textAlign    = 'left';
-  ctx.textBaseline = 'top';
-  fillTextOutlined(ctx, '罠効果', px(tp.effect2Label.x), px(tp.effect2Label.y));
   if (card.effect2) {
     ctx.lineWidth    = FONT_SIZE.magicText * TEXT_OUTLINE_RATIO;
     ctx.font         = `${FONT_SIZE.magicText}px '${FONT_FAMILY}', sans-serif`;
     ctx.textBaseline = 'top';
-    wrapText(ctx, card.effect2,
+    drawEffectText(ctx, card.effect2,
       px(tp.effect2Text.x), px(tp.effect2Text.y),
       px(tp.effect2Text.maxW), px(tp.effect2Text.lineH),
-      px(tp.effect2Text.maxH)
+      px(tp.effect2Text.maxH),
+      FONT_FAMILY, FONT_SIZE.magicText
     );
   }
 
@@ -678,7 +892,8 @@ function drawMagicCard(ctx, card, x, y) {
       px(tp.flavorText.x),
       px(tp.flavorText.y) - px(tp.flavorText.maxH),
       px(tp.flavorText.maxW), px(tp.flavorText.lineH),
-      px(tp.flavorText.maxH)
+      px(tp.flavorText.maxH),
+      false // フレーバーテキストは数値強調しない
     );
   }
 

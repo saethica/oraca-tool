@@ -401,6 +401,24 @@ header .header-right {
   color: var(--border-strong);
   font-variant-numeric: tabular-nums;
 }
+.ed-counter.over-limit { color: var(--red); font-weight: 700; }
+
+/* 効果欄のタグ記法ヒント */
+.ed-hint {
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+.ed-hint code {
+  display: block;
+  white-space: pre-wrap;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  margin-bottom: 3px;
+  font-size: 10px;
+}
 
 .ed-inline {
   display: flex;
