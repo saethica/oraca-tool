@@ -675,8 +675,8 @@ async function saveCurrentCardToDB() {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
     if (appMode !== 'edit') return;
-    // パネル・ダイアログが開いているときは誤発火しない
-    const overlayOpen = ['db-panel', 'deck-panel', 'deck-dialog', 'sim-panel', 'analysis-panel']
+    // パネル・ダイアログ・バージョン選択が開いているときは誤発火しない
+    const overlayOpen = ['db-panel', 'deck-panel', 'deck-dialog', 'sim-panel', 'analysis-panel', 'version-overlay']
       .some(id => document.getElementById(id)?.style.display !== 'none');
     if (overlayOpen) return;
     const btn = document.getElementById('btn-save-one');

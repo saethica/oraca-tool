@@ -28,6 +28,25 @@
     </div>
   </div>
 
+  <!-- バージョン選択（ログイン後に表示。version-select.js） -->
+  <div id="version-overlay" class="auth-overlay version-overlay" style="display:none">
+    <div class="auth-card version-card">
+      <div class="auth-logo">オラカ作成ツール</div>
+      <div class="version-body">
+        <p class="version-lead">使用するバージョンを選択してください</p>
+        <button class="version-option" onclick="chooseVersion('ver1')">
+          <span class="version-name">ver1</span>
+          <span class="version-desc">これまでの作成ツール</span>
+        </button>
+        <button class="version-option is-new" onclick="chooseVersion('ver2')">
+          <span class="version-name">ver2</span>
+          <span class="version-desc">新デザイン・効果3つ・テーマ管理</span>
+        </button>
+        <button class="version-logout" onclick="signOut()">ログアウト</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ログイン後に表示するアプリ本体（display:contents で透過ラッパー） -->
   <div id="app-root" style="display:none">
 
@@ -55,6 +74,7 @@
           </span>
         </label>
         <button class="btn-list" onclick="openDBPanel()">一覧</button>
+        <button class="btn-version" onclick="openVersionSelect()" title="ver1 / ver2 の選択画面へ">バージョン選択</button>
         <span id="user-email-display" class="user-email-display"></span>
         <span id="admin-badge" class="admin-badge" style="display:none">管理者</span>
         <button class="btn-logout" id="btn-logout" style="display:none" onclick="signOut()">ログアウト</button>
@@ -335,6 +355,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
           integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
           crossorigin="anonymous"></script>
+  <script src="version-select.js"></script>
   <script src="auth.js"></script>
   <script src="db.js"></script>
   <script src="panel.js"></script>
