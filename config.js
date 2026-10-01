@@ -76,13 +76,13 @@ const TEXT_STROKE_COLOR  = '#ffffff';  // 縁取り色
 const TEXT_OUTLINE_RATIO = 0.00;     // 縁取り幅 = フォントサイズ × この比率（0=無効）
 
 // テキスト位置（mm単位、カード左上が原点）。
-// name/race の x はコストバッジを避けて動的に決まるため持たない（main.js の nameCenterX 参照）。
+// name/theme の x はコストバッジを避けて動的に決まるため持たない（main.js の nameCenterX 参照）。
 // 効果ラベルは廃止し、ラベルが占めていた分そのまま本文の開始位置に充てている
 const TEXT_POS = {
   monster: {
     cost:        { x:  6.0, y: 3.2 },
     name:        { y: 2.0 },
-    race:        { y: 7.1 },
+    theme:        { y: 7.1 },
     atk:         { x: 60.6, y: 10.8 },
     effectText:  { x:  2.4, y: 55.4, maxW: 58.3, lineH: 2.4 },
     flavorText:  { x: 31.5, y: 80.9, maxW: 58.3, lineH: 2.4, maxH: 4.8 },
@@ -90,7 +90,7 @@ const TEXT_POS = {
   magic: {
     cost:         { x:  6.0, y: 3.2 },
     name:         { y: 2.0 },
-    race:         { y: 7.1 },
+    theme:         { y: 7.1 },
     effect1Text:  { x:  2.4, y: 43.9, maxW: 58.3, lineH: 2.4, maxH: 17.3 },
     effect2Text:  { x:  2.4, y: 65.7, maxW: 58.3, lineH: 2.4, maxH: 17.3 },
     // 効果2の下の余白に収まるよう、y は文字エリアの下端（上方向に maxH ぶん描画）
@@ -106,7 +106,7 @@ const NAME_LETTER_SPACING = -1.5;
 const FONT_SIZE = {
   cost:        35,  // コスト数字
   name:        22,  // カード名
-  race:        12,  // テーマ
+  theme:        12,  // テーマ
   atk:         28,  // パワー
   effectText:  12,  // 効果テキスト（モンスター）
   magicText:   12,  // 効果テキスト（魔法）
@@ -132,7 +132,7 @@ const FIELD_LIMITS = {
   cost:    { min: 0, max: 99   },  // コスト: 2桁（0以上）
   atk:     { min: 0, max: 9999 },  // パワー: 4桁
   name:    { maxLength: 14  },     // カード名: 14桁
-  race:    { maxLength: 23  },     // テーマ: 23桁
+  theme:    { maxLength: 23  },     // テーマ: 23桁
   effect:  { maxLength: 224 },     // 効果（モンスター）/ 効果1（魔法）: 224桁
   effect2: { maxLength: 140 },     // 効果2（魔法）: 140桁
   flavor:  { maxLength: 68  },     // フレーバーテキスト: 68桁

@@ -13,7 +13,7 @@ const SORT_COLUMNS = [
   { key: 'class',      label: '種別' },
   { key: 'name',       label: 'カード名' },
   { key: 'cost',       label: 'コスト' },
-  { key: 'race',       label: 'テーマ' },
+  { key: 'theme',       label: 'テーマ' },
   { key: 'atk',        label: 'パワー' },
   { key: 'dirs',       label: '攻撃方向' },
   { key: 'anima_flg',  label: '神獣' },
@@ -296,7 +296,7 @@ function renderDBPanel() {
         </td>
         <td class="db-td db-td-name">${escapeHtml(card.name || '名称未設定')}</td>
         <td class="db-td db-td-center">${card.cost ?? '—'}</td>
-        <td class="db-td">${escapeHtml(card.race || '—')}</td>
+        <td class="db-td">${escapeHtml(card.theme || '—')}</td>
         <td class="db-td db-td-center">${atkCell}</td>
         <td class="db-td db-td-center">${dirCell}</td>
         <td class="db-td db-td-center">
@@ -484,7 +484,7 @@ function dbCardToLocal(dbCard) {
     effect:  dbCard.skill1 || '',
     effect2: dbCard.skill2 || '',
     flavor:  dbCard.flavor || '',
-    race:    dbCard.race   || '',
+    theme:    dbCard.theme   || '',
     atk:      dbCard.atk       ?? 0,
     atkDirs:  [dbCard.atk_left ?? false, dbCard.atk_front ?? false, dbCard.atk_right ?? false],
     animaFlg: dbCard.anima_flg ?? false,
@@ -562,7 +562,7 @@ async function copyCardToSheet(dbCardId) {
     effect:     dbCard.skill1 || '',
     effect2:    dbCard.skill2 || '',
     flavor:     dbCard.flavor || '',
-    race:       dbCard.race      || '',
+    theme:       dbCard.theme      || '',
     atk:        dbCard.atk       ?? 0,
     atkDirs:    [dbCard.atk_left ?? false, dbCard.atk_front ?? false, dbCard.atk_right ?? false],
     animaFlg:   dbCard.anima_flg ?? false,
