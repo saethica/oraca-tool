@@ -99,7 +99,12 @@ function showApp(user) {
   window.isAdmin = ADMIN_EMAILS.includes(user.email);
   loadFieldLimitsFromDB(); // 入力上限をDBから取得してフォームへ反映
   document.getElementById('auth-overlay').style.display = 'none';
-  document.getElementById('app-root').style.display     = 'contents'; // 透過ラッパー：子要素が body 直下扱いになる
+  // ログイン直後はバージョン選択（version-select.js）を挟む。ver1 を選択済みなら本体を表示
+  if (versionChosen) {
+    document.getElementById('app-root').style.display = 'contents'; // 透過ラッパー：子要素が body 直下扱いになる
+  } else {
+    showVersionSelect();
+  }
   document.getElementById('user-email-display').textContent = user.email;
   document.getElementById('btn-logout').style.display   = 'inline-flex';
   const badge = document.getElementById('admin-badge');
@@ -109,6 +114,7 @@ function showApp(user) {
 function showAuthOverlay() {
   currentUser = null;
   window.isAdmin = false;
+  resetVersionSelect();
   document.getElementById('auth-overlay').style.display = 'flex';
   document.getElementById('app-root').style.display     = 'none';
   document.getElementById('btn-logout').style.display   = 'none';

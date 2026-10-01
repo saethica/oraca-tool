@@ -5,17 +5,29 @@ description: このリポジトリ（静的サイト + Supabase）の動作確�
 
 # 動作確認レシピ
 
-ビルド不要の静的サイト。Supabase 認証が全面オーバーレイでブロックするが、
-`showApp({ email: 'test@example.com' })` を page.evaluate で呼べば
+ビルド不要の静的サイト。ver1（ルート直下）と ver2（`ver2/`、ES modules）の2本立て。
+ログイン後はバージョン選択（`version-select.js`）が挟まる。
+
+ver1: Supabase 認証が全面オーバーレイでブロックするが、
+`showApp({ email: 'test@example.com' })` → `chooseVersion('ver1')` を page.evaluate で呼べば
 ログインなしで UI を表示できる（DB 通信を伴わないローカル機能はすべて検証可能）。
+
+ver2: `requireSession()` が localStorage のセッションを読むので、addInitScript で
+`sb-fhtggayvdgnmxcupxzqn-auth-token` に有効期限が未来のダミーセッション
+（`{access_token, refresh_token, expires_at, user:{id,email}}`）を入れ、
+`page.route('https://fhtggayvdgnmxcupxzqn.supabase.co/**')` で REST / RPC / Storage を
+インメモリでモックすれば、保存・一覧・デッキまで通しで検証できる。
+CSP が厳しい（インラインスクリプト禁止）ので、コンソールに CSP 違反が出たら新規の問題として扱う。
+DB 側（`ver2/sql/ver2_setup.sql`）は PGlite に auth.uid()/auth.jwt()/ロールのスタブを作って流すと RLS まで検証できる。
 
 ## 手順
 
-1. 構文チェック: `node --check main.js editor.js panel.js deck.js db.js auth.js config.js`
+1. 構文チェック: `node --check main.js editor.js panel.js deck.js db.js auth.js config.js version-select.js`
+   ver2 は ES modules なので `node --input-type=module --check < ver2/js/xxx.js`（theme-init.js のみ通常スクリプト）
 2. 静的サーバー: Node の http でリポジトリルートを配信（8123 番など）
 3. Playwright（chromium）でドライブ:
    - `npx playwright install chromium`（未導入時）
-   - `page.evaluate(() => showApp({ email: 'test@example.com' }))` で認証バイパス
+   - `page.evaluate(() => { showApp({ email: 'test@example.com' }); chooseVersion('ver1'); })` で認証バイパス
    - デスクトップ 1440x900 とモバイル 390x844 の両方を確認
 4. 確認ポイント:
    - カード登録モード: 入力→中央カードのライブプレビュー反映、引き出し線表示

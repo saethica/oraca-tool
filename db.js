@@ -55,7 +55,7 @@ function buildRow(card, imagePath) {
     class:      card.type === 'monster' ? 0 : 1,
     name:       card.name    || null,
     cost:       card.cost    ?? null,
-    race:       card.race    || null,
+    theme:       card.theme    || null,
     skill1:     card.effect  || null,
     skill2:     card.effect2 || null,
     flavor:     card.flavor  || null,

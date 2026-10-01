@@ -714,12 +714,12 @@ function drawMonsterCard(ctx, card, x, y) {
   }
   ctx.letterSpacing = '0px';
 
-  ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
+  ctx.lineWidth = FONT_SIZE.theme * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.theme}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) {
-    const raceText = truncateName(ctx, card.race, W - NAME_MAX_W_PAD);
-    fillTextOutlined(ctx, raceText, px(nameCenterX(ctx, raceText)), px(tp.race.y));
+  if (card.theme) {
+    const themeText = truncateName(ctx, card.theme, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, themeText, px(nameCenterX(ctx, themeText)), px(tp.theme.y));
   }
 
   ctx.lineWidth = FONT_SIZE.atk * TEXT_OUTLINE_RATIO;
@@ -845,12 +845,12 @@ function drawMagicCard(ctx, card, x, y) {
   ctx.letterSpacing = '0px';
 
   // テーマ（中央）
-  ctx.lineWidth = FONT_SIZE.race * TEXT_OUTLINE_RATIO;
-  ctx.font      = `bold ${FONT_SIZE.race}px '${FONT_FAMILY}', serif`;
+  ctx.lineWidth = FONT_SIZE.theme * TEXT_OUTLINE_RATIO;
+  ctx.font      = `bold ${FONT_SIZE.theme}px '${FONT_FAMILY}', serif`;
   ctx.textAlign = 'center';
-  if (card.race) {
-    const raceText = truncateName(ctx, card.race, W - NAME_MAX_W_PAD);
-    fillTextOutlined(ctx, raceText, px(nameCenterX(ctx, raceText)), px(tp.race.y));
+  if (card.theme) {
+    const themeText = truncateName(ctx, card.theme, W - NAME_MAX_W_PAD);
+    fillTextOutlined(ctx, themeText, px(nameCenterX(ctx, themeText)), px(tp.theme.y));
   }
 
   ctx.textAlign    = 'left';

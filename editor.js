@@ -37,7 +37,7 @@ const EDITOR_ANCHORS = {
   monster: {
     name:   0.045,  // カード名  (y 2.0mm + 文字高の半分)
     cost:   0.072,  // コスト    (y 3.2mm)
-    race:   0.095,  // テーマ    (y 7.1mm)
+    theme:   0.095,  // テーマ    (y 7.1mm)
     image:  0.350,  // イラスト  (名前欄の下〜効果欄の上の中央)
     atk:    0.145,  // パワー    (y 10.8mm)
     effect: 0.747,  // 効果      (y 55.4mm〜フレーバー上端の中央、ラベル廃止分繰り上げ)
@@ -47,7 +47,7 @@ const EDITOR_ANCHORS = {
   magic: {
     name:    0.045,  // カード名
     cost:    0.072,  // コスト
-    race:    0.095,  // テーマ
+    theme:    0.095,  // テーマ
     image:   0.290,  // イラスト  (名前欄の下〜効果1欄の上の中央)
     effect:  0.597,  // 効果1     (y 43.9mm + maxH 17.3mm の中央、ラベル廃止分繰り上げ)
     effect2: 0.845,  // 効果2     (y 65.7mm + maxH 17.3mm の中央、ラベル廃止分繰り上げ)
@@ -82,10 +82,10 @@ function renderForm() {
       <img id="f-image-preview" class="image-preview" alt="">
     </div>`;
 
-  const raceField = ph => `
-    <div class="ed-field" data-line="race">
-      <label>テーマ <span class="ed-counter" id="cnt-race"></span></label>
-      <input type="text" id="f-race" data-limit-key="race" placeholder="${ph}" maxlength="${FIELD_LIMITS.race.maxLength}">
+  const themeField = ph => `
+    <div class="ed-field" data-line="theme">
+      <label>テーマ <span class="ed-counter" id="cnt-theme"></span></label>
+      <input type="text" id="f-theme" data-limit-key="theme" placeholder="${ph}" maxlength="${FIELD_LIMITS.theme.maxLength}">
     </div>`;
 
   const flavorField = `
@@ -122,7 +122,7 @@ function renderForm() {
           </div>
         </div>
       </div>
-      ${raceField('例: ドラゴン族')}
+      ${themeField('例: ドラゴン族')}
       ${imageField}
     `;
     right.innerHTML = `
@@ -159,7 +159,7 @@ function renderForm() {
                  oninput="clampNumberField(this, ${FIELD_LIMITS.cost.min}, ${FIELD_LIMITS.cost.max})">
         </div>
       </div>
-      ${raceField('例: 呪術')}
+      ${themeField('例: 呪術')}
       ${imageField}
     `;
     right.innerHTML = `
@@ -254,7 +254,7 @@ function readFormCard() {
     cost:      parseInt(document.getElementById('f-cost')?.value)  || 0,
     effect:    document.getElementById('f-effect')?.value.trim()  || '',
     flavor:    document.getElementById('f-flavor')?.value.trim()  || '',
-    race:      document.getElementById('f-race')?.value.trim()    || '',
+    theme:      document.getElementById('f-theme')?.value.trim()    || '',
     imageData: currentImageData,
     _image:    currentImage,
     imgPos:    { ...currentImgPos },
@@ -512,7 +512,7 @@ function editDbCard(dbCard) {
   document.getElementById('f-cost').value   = dbCard.cost   ?? 0;
   document.getElementById('f-effect').value = dbCard.skill1 || '';
   document.getElementById('f-flavor').value = dbCard.flavor || '';
-  document.getElementById('f-race').value   = dbCard.race   || '';
+  document.getElementById('f-theme').value   = dbCard.theme   || '';
   if (cardType === 'monster') {
     document.getElementById('f-atk').value     = dbCard.atk       ?? 0;
     document.getElementById('f-dir-l').checked = dbCard.atk_left  ?? false;
@@ -675,8 +675,8 @@ async function saveCurrentCardToDB() {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
     if (appMode !== 'edit') return;
-    // パネル・ダイアログが開いているときは誤発火しない
-    const overlayOpen = ['db-panel', 'deck-panel', 'deck-dialog', 'sim-panel', 'analysis-panel']
+    // パネル・ダイアログ・バージョン選択が開いているときは誤発火しない
+    const overlayOpen = ['db-panel', 'deck-panel', 'deck-dialog', 'sim-panel', 'analysis-panel', 'version-overlay']
       .some(id => document.getElementById(id)?.style.display !== 'none');
     if (overlayOpen) return;
     const btn = document.getElementById('btn-save-one');

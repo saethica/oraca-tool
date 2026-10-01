@@ -279,7 +279,7 @@ function renderDeckPanel() {
         </td>
         <td class="db-td db-td-name">${escapeHtml(card.name || '名称未設定')}</td>
         <td class="db-td db-td-center">${card.cost ?? '—'}</td>
-        <td class="db-td">${escapeHtml(card.race || '—')}</td>
+        <td class="db-td">${escapeHtml(card.theme || '—')}</td>
         <td class="db-td db-td-center">${isMonster ? (card.atk ?? 0) : dash}</td>
         <td class="db-td db-td-center">${dirCell}</td>
         <td class="db-td db-td-center">
@@ -825,7 +825,7 @@ function renderAnalysis() {
     case 'theme': {
       const counts = {};
       cards.forEach(c => {
-        const theme = (c.race || '').trim() || '（テーマなし）';
+        const theme = (c.theme || '').trim() || '（テーマなし）';
         counts[theme] = (counts[theme] || 0) + 1;
       });
       const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
