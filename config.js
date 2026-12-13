@@ -114,7 +114,7 @@ const FONT_SIZE = {
 };
 
 // SVGオーバーレイの不透明度（0.0=完全透明 〜 1.0=完全不透明）
-const SVG_ALPHA = 0.6;
+const SVG_ALPHA = 0.1;
 
 // SVGシェイプの縁取り
 const SVG_SHAPE_STROKE_COLOR = '#000000';  // 縁取り色

@@ -145,6 +145,10 @@ export const CARD_STYLE = {
   fallbackBackground: '#d9d9d9',  // SVG 読み込み前・失敗時の地色
 };
 
+// SVG オーバーレイ（前景）の不透明度。オーバーフレーム OFF のときに効く
+//   0.0 = 完全透明 〜 1.0 = 完全不透明。オーバーフレーム ON のときは OVERFRAME_STYLE 側で決まる
+export const SVG_ALPHA = 0.6;
+
 // オーバーフレーム（登録画面のチェックボックス・印刷のカードごとのチェックボックスで ON / OFF）
 //   ON のときは SVG の図形の塗りを透明にして「輪郭線だけ」を描き、イラストをカード全面に見せる。
 //   背景レイヤー（backgroundIds）はそのまま。DB には保存しない

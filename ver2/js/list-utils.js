@@ -221,6 +221,11 @@ export function makeTableResizable(table, storageKey) {
    カードのサムネイル
    ===================================================================== */
 
+// 一覧・デッキ画面のオーバーフレーム表示（両画面で共有。DB には保存しない）
+let thumbnailOverframe = false;
+export const isThumbnailOverframe = () => thumbnailOverframe;
+export function setThumbnailOverframe(on) { thumbnailOverframe = !!on; }
+
 /**
  * カードを canvas に描く。画像が未読み込みなら、読み込み後に描き直す
  * @param {HTMLCanvasElement} canvas
@@ -230,10 +235,12 @@ export function makeTableResizable(table, storageKey) {
  */
 export function renderCardThumbnail(canvas, card, widthPx, isCurrent = () => true) {
   const image = getLoadedImage(card.imagePath);
-  drawCardToCanvas(canvas, { ...card, image }, widthPx);
+  drawCardToCanvas(canvas, { ...card, image }, widthPx, { overframe: thumbnailOverframe });
   if (card.imagePath && !image) {
     loadCardImage(card.imagePath).then(img => {
-      if (img && canvas.isConnected && isCurrent()) drawCardToCanvas(canvas, { ...card, image: img }, widthPx);
+      if (img && canvas.isConnected && isCurrent()) {
+        drawCardToCanvas(canvas, { ...card, image: img }, widthPx, { overframe: thumbnailOverframe });
+      }
     });
   }
 }

@@ -18,7 +18,7 @@
    輪郭線だけを描いたもの。これも起動時に通常版と同じ組み合わせ分を作っておく。
    ===================================================================== */
 import {
-  CARD_TEMPLATES, CARD_STYLE, DIRECTION_STYLE, OVERFRAME_STYLE, FONTS,
+  CARD_TEMPLATES, CARD_STYLE, DIRECTION_STYLE, SVG_ALPHA, OVERFRAME_STYLE, FONTS,
   EFFECT_FORMAT, EVENT_CLASS_MARK,
 } from '../config.js';
 import { CARD_W, CARD_H, CARD_W_MM, PX_PER_MM } from './card-geometry.js';
@@ -321,7 +321,12 @@ export function drawCard(ctx, card, x = 0, y = 0, { overframe = false } = {}) {
     const direction = isMonsterClass(card.cardClass) ? clampDirection(card.direction) : 0;
     const variants  = overframe ? tpl.overframe : tpl.foreground;
     const fg = variants[direction] ?? variants[0];
-    if (fg) ctx.drawImage(fg, 0, 0, CARD_W, CARD_H);
+    if (fg) {
+      // 通常表示では前景 SVG 全体を SVG_ALPHA の不透明度で重ねる
+      if (!overframe) ctx.globalAlpha = Math.min(1, Math.max(0, SVG_ALPHA ?? 1));
+      ctx.drawImage(fg, 0, 0, CARD_W, CARD_H);
+      ctx.globalAlpha = 1;
+    }
   }
 
   // ④ テキスト
@@ -417,7 +422,7 @@ export function buildEffectParagraphs(effects) {
  * @param {object} card
  * @param {number} widthPx  表示幅（CSS px）。高解像度画面ではその倍率で描く
  */
-export function drawCardToCanvas(canvas, card, widthPx) {
+export function drawCardToCanvas(canvas, card, widthPx, { overframe = false } = {}) {
   const dpr   = Math.min(window.devicePixelRatio || 1, 3);
   const scale = (widthPx * dpr) / CARD_W;
   canvas.width  = Math.round(CARD_W * scale);
@@ -425,6 +430,6 @@ export function drawCardToCanvas(canvas, card, widthPx) {
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.scale(scale, scale);
-  drawCard(ctx, card, 0, 0);
+  drawCard(ctx, card, 0, 0, { overframe });
   ctx.restore();
 }

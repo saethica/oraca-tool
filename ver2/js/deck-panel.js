@@ -27,6 +27,7 @@ import {
   createSortKeys, initSortControls, readSortKeys, toggleSortDir, sortCards,
   CARD_COLUMNS, headerCellsHtml, dataCellsHtml, makeTableResizable,
   renderCardThumbnail, attachTilt, createHoverPreview,
+  isThumbnailOverframe, setThumbnailOverframe,
 } from './list-utils.js';
 import { openCardInEditor, confirmDiscard } from './editor.js';
 import { exportCardsAsPng, safeFileName } from './sheet.js';
@@ -83,6 +84,7 @@ export async function openDeckPanel() {
   $('deck-filter-name').value = '';
   syncClassFilterButtons();
   initSortControls('deck-sort', sortKeys);
+  $('deck-overframe').checked = isThumbnailOverframe();
 
   await reloadDecks();
 }
@@ -565,6 +567,12 @@ export function initDeckPanel() {
     'deck-dialog-close':  () => closeAddToDeckDialog(),
   });
 
+  $('deck-overframe').addEventListener('change', e => {
+    setThumbnailOverframe(e.target.checked);
+    $('db-overframe').checked = e.target.checked;
+    render();
+    preview.refresh(findItemCard);
+  });
   $('deck-selector').addEventListener('change', onSelectorChange);
   $('deck-filter-name').addEventListener('input', e => {
     filter.name = e.target.value.trim().toLowerCase();
