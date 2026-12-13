@@ -22,6 +22,7 @@ import {
   createSortKeys, initSortControls, readSortKeys, toggleSortDir, sortCards,
   CARD_COLUMNS, headerCellsHtml, dataCellsHtml, makeTableResizable,
   renderCardThumbnail, attachTilt, createHoverPreview,
+  isThumbnailOverframe, setThumbnailOverframe,
 } from './list-utils.js';
 import { openCardInEditor, confirmDiscard } from './editor.js';
 import { addToSheet, getSheetCapacity } from './sheet.js';
@@ -54,6 +55,7 @@ export async function openCardPanel() {
   $('db-filter-name').value = '';
   syncClassFilterButtons();
   initSortControls('sort', sortKeys);
+  $('db-overframe').checked = isThumbnailOverframe();
 
   await reloadCards();
 }
@@ -299,6 +301,12 @@ export function initCardPanel() {
     },
   });
 
+  $('db-overframe').addEventListener('change', e => {
+    setThumbnailOverframe(e.target.checked);
+    $('deck-overframe').checked = e.target.checked;
+    render();
+    preview.refresh(findCard);
+  });
   $('db-filter-name').addEventListener('input', e => {
     filter.name = e.target.value.trim().toLowerCase();
     render();
