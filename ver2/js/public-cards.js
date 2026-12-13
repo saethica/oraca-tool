@@ -12,6 +12,7 @@ import { CARD_CLASSES } from './card-model.js';
 import { loadRenderAssets } from './card-renderer.js';
 import { fetchCards } from './repository.js';
 import { renderCardThumbnail, attachTilt, setThumbnailOverframe } from './list-utils.js';
+import { preloadCardImages } from './image-store.js';
 
 let cards = [];
 const filter = { name: '', cardClass: 'all', themeId: 'all' };
@@ -67,8 +68,8 @@ function syncClassButtons() {
 async function boot() {
   loadRenderAssets();
   try {
-    await Promise.all([loadMaster(), loadThemes()]);
-    cards = await fetchCards();
+    // マスタ・テーマ・カードを並行取得（直列だと往復分だけ遅くなる）
+    [, , cards] = await Promise.all([loadMaster(), loadThemes(), fetchCards()]);
   } catch (e) {
     $('public-message').textContent =
       `カードの取得に失敗しました（${e.message ?? e}）。公開用のポリシーが設定済みか確認してください。`;
@@ -111,6 +112,8 @@ async function boot() {
   // SVG テンプレート・フォントの読み込みが終わったら描き直す
   on('assets-ready', render);
   render();
+  // イラストは署名付きURLを一括発行してから読み込み、揃ったら描き直す
+  preloadCardImages(cards.map(c => c.imagePath)).then(render);
 }
 
 boot();
