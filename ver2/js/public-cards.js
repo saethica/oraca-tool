@@ -12,7 +12,6 @@ import { CARD_CLASSES } from './card-model.js';
 import { loadRenderAssets } from './card-renderer.js';
 import { fetchCards } from './repository.js';
 import { renderCardThumbnail, attachTilt, setThumbnailOverframe } from './list-utils.js';
-import { preloadCardImages } from './image-store.js';
 
 let cards = [];
 const filter = { name: '', cardClass: 'all', themeId: 'all' };
@@ -32,7 +31,24 @@ function visibleCards() {
   return list.sort(by[sort] ?? by.new);
 }
 
+// 画面に近づいたカードだけイラストを読み込む（全枚数を一度に取ると重い）
+let observer = null;
+function lazyRender(item, canvas, card) {
+  observer ??= new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      observer.unobserve(e.target);
+      const { canvas: c, card: cd } = e.target._lazy;
+      renderCardThumbnail(c, cd, UI.galleryCardWidth);
+    }
+  }, { rootMargin: '600px' });
+  item._lazy = { canvas, card };
+  observer.observe(item);
+}
+
 function render() {
+  observer?.disconnect();
+  observer = null;
   const list = visibleCards();
   $('public-count').textContent = `${list.length}枚`;
   const wrap = $('public-gallery');
@@ -49,7 +65,9 @@ function render() {
     item.appendChild(canvas);
     item.addEventListener('click', () => openModal(card));
     wrap.appendChild(item);
-    renderCardThumbnail(canvas, card, UI.galleryCardWidth);
+    // 枠だけ先に描き、イラストは画面に近づいてから読み込む
+    renderCardThumbnail(canvas, { ...card, imagePath: null }, UI.galleryCardWidth);
+    lazyRender(item, canvas, card);
     attachTilt(item, canvas);
   });
 }
@@ -112,8 +130,6 @@ async function boot() {
   // SVG テンプレート・フォントの読み込みが終わったら描き直す
   on('assets-ready', render);
   render();
-  // イラストは署名付きURLを一括発行してから読み込み、揃ったら描き直す
-  preloadCardImages(cards.map(c => c.imagePath)).then(render);
 }
 
 boot();

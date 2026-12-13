@@ -105,7 +105,8 @@ export const SHEET = {
      src    : フォントファイル（TTF / OTF / WOFF / WOFF2）のパス
    ===================================================================== */
 export const FONTS = {
-  main: { family: 'OracaV2Main', src: '../fonts/fkKikaiChokokuTTF.ttf' },
+  // サブセット化した WOFF2（元の TTF 1.7MB → 0.5MB。漢字・かな・英数字を収録）
+  main: { family: 'OracaV2Main', src: '../fonts/fkKikaiChokoku.woff2' },
   // 例: 端末のフォントを使う場合
   // gothic: { family: 'Noto Sans JP' },
 };
