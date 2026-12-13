@@ -12,7 +12,7 @@ import { LIMITS, CARD_TEMPLATES, UI } from '../config.js';
 import { $, escapeHtml, registerActions, showToast, isMobileLayout, isOverlayOpen } from './dom.js';
 import { on, emit } from './events.js';
 import { getMode, switchMode, onModeChange } from './mode.js';
-import { getCurrentUser, isMine } from './supabase-client.js';
+import { getCurrentUser, isMine, isAdmin } from './supabase-client.js';
 import {
   CARD_CLASS, CARD_CLASSES, MAX_EFFECTS, TEMPLATE_KEY, DIRECTION_BITS, DIRECTION_LABELS,
   createBlankCard, isMonsterClass, encodeDirection, decodeDirection, cloneCard,
@@ -57,7 +57,7 @@ const state = {
   /** 編集中の既存カード（null = 新規登録）
    *  @type {{ id: string, userId: string, imagePath: string|null, createdAt: string|null } | null} */
   editing: null,
-  readOnly: false,      // 他ユーザーのカード（管理者の閲覧）は変更できない
+  readOnly: false,      // 他ユーザーのカードは変更できない（管理者は除く）
   dirty: false,         // 未保存の入力があるか
   saving: false,
   image: null,          // 編集中のイラスト（HTMLImageElement）
@@ -732,7 +732,7 @@ function updateStatus() {
     label = '閲覧のみ（他ユーザーのカード）';
     cls   = 'is-readonly';
   } else if (state.editing) {
-    label = 'カード更新';
+    label = isMine(state.editing.userId) ? 'カード更新' : 'カード更新（他ユーザーのカード・管理者）';
     cls   = 'is-edit';
   }
   if (badge) {
@@ -825,7 +825,7 @@ export function openCardInEditor(card, { skipConfirm = false } = {}) {
 
   state.cardClass    = card.cardClass;
   state.editing      = { id: card.id, userId: card.userId, imagePath: card.imagePath, createdAt: card.createdAt };
-  state.readOnly     = !isMine(card.userId);
+  state.readOnly     = !isMine(card.userId) && !isAdmin();
   state.image        = getLoadedImage(card.imagePath);
   state.imgPos       = defaultImgPos();
   state.imageChanged = false;
@@ -875,6 +875,9 @@ async function saveCurrentCard() {
   const isNew   = !state.editing;
   const verb    = isNew ? '登録' : '更新';
   const oldPath = state.editing?.imagePath ?? null;
+  // 管理者が他ユーザーのカードを編集する場合は、画像も所有者のフォルダに置く
+  // （image_path の制約が「所有者ID/ver2/...」のため）
+  const ownerId = state.editing?.userId ?? user.id;
   let uploadedPath = null;
 
   state.saving = true;
@@ -885,19 +888,19 @@ async function saveCurrentCard() {
   try {
     // イラストを差し替え・位置調整した場合だけアップロードする
     if (state.image && state.imageChanged) {
-      uploadedPath = await uploadCardImage(user.id, state.image, state.imgPos);
+      uploadedPath = await uploadCardImage(ownerId, state.image, state.imgPos);
       card.imagePath = uploadedPath;
     }
 
     const id = await saveCard(card);
 
     // 差し替え前の画像は、DB の更新が成功してから削除する（失敗時に画像を失わないため）
-    if (uploadedPath && oldPath && oldPath !== uploadedPath) removeCardImage(user.id, oldPath);
+    if (uploadedPath && oldPath && oldPath !== uploadedPath) removeCardImage(ownerId, oldPath);
 
     card.id        = id;
-    card.userId    = user.id;
+    card.userId    = ownerId;
     card.createdAt = card.createdAt ?? new Date().toISOString();
-    state.editing      = { id, userId: user.id, imagePath: card.imagePath, createdAt: card.createdAt };
+    state.editing      = { id, userId: ownerId, imagePath: card.imagePath, createdAt: card.createdAt };
     state.imageChanged = false;
     state.dirty        = false;
     clearInvalidMarks();
@@ -905,7 +908,7 @@ async function saveCurrentCard() {
     showToast(`「${card.name}」を${verb}しました`);
   } catch (e) {
     // DB に保存できなかったら、今回アップロードした画像は不要なので消す
-    if (uploadedPath) removeCardImage(user.id, uploadedPath);
+    if (uploadedPath) removeCardImage(ownerId, uploadedPath);
     showToast(`${verb}に失敗しました：${e.message}`, true);
   } finally {
     state.saving = false;

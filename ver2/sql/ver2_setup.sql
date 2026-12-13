@@ -312,8 +312,8 @@ create policy v2_card_insert on public.r_ver2_card
 drop policy if exists v2_card_update on public.r_ver2_card;
 create policy v2_card_update on public.r_ver2_card
   for update to authenticated
-  using      (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  using      (user_id = (select auth.uid()) or (select public.v2_is_admin()))
+  with check (user_id = (select auth.uid()) or (select public.v2_is_admin()));
 
 drop policy if exists v2_card_delete on public.r_ver2_card;
 create policy v2_card_delete on public.r_ver2_card
@@ -332,14 +332,16 @@ create policy v2_effects_insert on public.r_ver2_card_effects
   for insert to authenticated
   with check (exists (select 1 from public.r_ver2_card c
                       where c.id = r_ver2_card_effects.card_id
-                        and c.user_id = (select auth.uid())));
+                        and (c.user_id = (select auth.uid())
+                             or (select public.v2_is_admin()))));
 
 drop policy if exists v2_effects_delete on public.r_ver2_card_effects;
 create policy v2_effects_delete on public.r_ver2_card_effects
   for delete to authenticated
   using (exists (select 1 from public.r_ver2_card c
                  where c.id = r_ver2_card_effects.card_id
-                   and c.user_id = (select auth.uid())));
+                   and (c.user_id = (select auth.uid())
+                        or (select public.v2_is_admin()))));
 
 -- 3-8. r_ver2_deck（本人 + 管理者は閲覧可）
 drop policy if exists v2_deck_select on public.r_ver2_deck;
@@ -459,7 +461,7 @@ begin
       direction   = (p_card ->> 'direction')::numeric,
       flavor      = nullif(p_card ->> 'flavor', ''),
       image_path  = nullif(p_card ->> 'image_path', '')
-    where id = v_id and user_id = v_uid;
+    where id = v_id and (user_id = v_uid or public.v2_is_admin());
 
     if not found then
       raise exception 'カードが見つからないか、更新する権限がありません' using errcode = '42501';
