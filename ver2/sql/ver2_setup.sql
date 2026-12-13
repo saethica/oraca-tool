@@ -286,23 +286,22 @@ alter table public.r_ver2_deck_card    enable row level security;
 -- 3-4. m_ver2_common（閲覧のみ）
 drop policy if exists v2_common_select on public.m_ver2_common;
 create policy v2_common_select on public.m_ver2_common
-  for select to authenticated using (true);
+  for select to anon, authenticated using (true);
 
 -- 3-5. r_ver2_theme（全ユーザー共通: 閲覧・追加）
 drop policy if exists v2_theme_select on public.r_ver2_theme;
 create policy v2_theme_select on public.r_ver2_theme
-  for select to authenticated using (true);
+  for select to anon, authenticated using (true);
 
 drop policy if exists v2_theme_insert on public.r_ver2_theme;
 create policy v2_theme_insert on public.r_ver2_theme
   for insert to authenticated with check (true);
 
--- 3-6. r_ver2_card（本人 + 管理者は閲覧可）
+-- 3-6. r_ver2_card（閲覧は全公開: 公開カード一覧 ver2/cards.html 用。変更は本人 + 管理者のみ）
 --      auth.uid() を (select ...) で包むのは、行ごとの再評価を避ける Supabase 推奨の書き方
 drop policy if exists v2_card_select on public.r_ver2_card;
 create policy v2_card_select on public.r_ver2_card
-  for select to authenticated
-  using (user_id = (select auth.uid()) or (select public.v2_is_admin()));
+  for select to anon, authenticated using (true);
 
 drop policy if exists v2_card_insert on public.r_ver2_card;
 create policy v2_card_insert on public.r_ver2_card
@@ -323,7 +322,7 @@ create policy v2_card_delete on public.r_ver2_card
 -- 3-7. r_ver2_card_effects（親カードの権限に従う）
 drop policy if exists v2_effects_select on public.r_ver2_card_effects;
 create policy v2_effects_select on public.r_ver2_card_effects
-  for select to authenticated
+  for select to anon, authenticated
   using (exists (select 1 from public.r_ver2_card c
                  where c.id = r_ver2_card_effects.card_id));  -- c 側の RLS（本人 or 管理者）が効く
 
