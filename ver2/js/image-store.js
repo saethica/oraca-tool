@@ -204,6 +204,18 @@ export function loadCardImage(path) {
 export async function preloadCardImages(paths) {
   const targets = [...new Set(paths.filter(p => p && !loadedImages.has(p) && !pendingLoads.has(p)))];
   if (targets.length === 0) return;
+
+  // 個別読み込み（loadCardImage）が同じ画像を取りに行かないよう先に登録する
+  const resolvers = new Map();
+  for (const path of targets) {
+    pendingLoads.set(path, new Promise(resolve => resolvers.set(path, resolve)));
+  }
+  const finish = (path, img) => {
+    if (img) loadedImages.set(path, img);
+    pendingLoads.delete(path);
+    resolvers.get(path)?.(img ?? null);
+  };
+
   let signed = [];
   try {
     const { data, error } = await sb.storage
@@ -212,13 +224,18 @@ export async function preloadCardImages(paths) {
     if (error) throw error;
     signed = data ?? [];
   } catch {
-    // まとめて取れなければ個別読み込みに任せる
-    targets.forEach(p => loadCardImage(p));
+    targets.forEach(path => { pendingLoads.delete(path); loadCardImage(path).then(img => resolvers.get(path)?.(img)); });
     return;
   }
-  await Promise.allSettled(signed.map(async ({ path, signedUrl, error }) => {
-    if (error || !signedUrl || loadedImages.has(path)) return;
-    const img = await loadImage(signedUrl, { crossOrigin: 'anonymous' });
-    loadedImages.set(path, img);
+  const seen = new Set();
+  await Promise.allSettled(signed.map(async ({ path, signedURL, error }) => {
+    seen.add(path);
+    if (error || !signedURL) return finish(path, null);
+    try {
+      finish(path, await loadImage(signedURL, { crossOrigin: 'anonymous' }));
+    } catch {
+      finish(path, null);
+    }
   }));
+  targets.filter(path => !seen.has(path)).forEach(path => finish(path, null));
 }
