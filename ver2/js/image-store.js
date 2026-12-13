@@ -195,3 +195,30 @@ export function loadCardImage(path) {
   pendingLoads.set(path, promise);
   return promise;
 }
+
+/**
+ * 複数の画像をまとめて読み込む（署名付きURLを1回のリクエストで発行する）。
+ * 一覧表示でカードごとに発行すると枚数分の往復になるため。
+ * @param {(string|null)[]} paths
+ */
+export async function preloadCardImages(paths) {
+  const targets = [...new Set(paths.filter(p => p && !loadedImages.has(p) && !pendingLoads.has(p)))];
+  if (targets.length === 0) return;
+  let signed = [];
+  try {
+    const { data, error } = await sb.storage
+      .from(STORAGE.bucket)
+      .createSignedUrls(targets, STORAGE.signedUrlSec);
+    if (error) throw error;
+    signed = data ?? [];
+  } catch {
+    // まとめて取れなければ個別読み込みに任せる
+    targets.forEach(p => loadCardImage(p));
+    return;
+  }
+  await Promise.allSettled(signed.map(async ({ path, signedUrl, error }) => {
+    if (error || !signedUrl || loadedImages.has(path)) return;
+    const img = await loadImage(signedUrl, { crossOrigin: 'anonymous' });
+    loadedImages.set(path, img);
+  }));
+}
